@@ -141,6 +141,35 @@ time, and is the thing they log a result against. Belongs to the Reservation and
 does not outlive it.
 _Avoid_: Scaled workout, instance, personal WOD
 
+**One Rep Max**:
+The heaviest load an Athlete can lift once for one Movement. Either tested from a
+heavy single or estimated from a logged set of 10 reps or fewer; the current
+value is the best recent one, so stale maxes age out. Never recorded for
+`isolation` Movements. Personalisation resolves percentage loads against it.
+_Avoid_: Max, PR (a personal record need not be a single)
+
+**RIR**:
+Reps In Reserve — how many more reps an athlete could have done when a set ends.
+Written beside a percentage load ("4×8 @ 75%, 2 RIR") or, for `isolation`
+Movements, beside a rep range instead of one.
+_Avoid_: Effort level
+
+**Training Focus**:
+The adaptation training targets — Strength, Power, Hypertrophy or Endurance —
+and the rep, percentage, set, rest and RIR ranges that come with it.
+_Avoid_: Goal, phase (a Phase *has* a Training Focus)
+
+**Phase**:
+A run of consecutive weeks with one Training Focus for the whole program. A
+Strength Phase lasts at most 3 weeks and is never directly followed by another.
+_Avoid_: Block, mesocycle
+
+**Cycle**:
+An ordered, repeating sequence of Phases. Owned by a Class for gym programming
+or by an Athlete training alone. Defaults to 3 weeks Strength, 2 Power, 3
+Hypertrophy, 2 Endurance.
+_Avoid_: Program, periodization plan
+
 ### Scaling
 
 Three distinct concepts share the English word "scaling". Each keeps its own
