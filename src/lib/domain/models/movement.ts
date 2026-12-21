@@ -30,7 +30,8 @@ export type MovementTag =
   | "unilateral" // single-arm or single-leg
   | "isometric" // holds, planks
   | "plyometric" // explosive jumping movements
-  | "rotational"; // movements with twisting
+  | "rotational" // movements with twisting
+  | "isolation"; // single-joint accessory work, never picked for generated WODs
 
 /**
  * How a movement is typically loaded / scored.

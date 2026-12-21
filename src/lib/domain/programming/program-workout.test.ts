@@ -57,6 +57,31 @@ describe("programWorkout", () => {
     expect(workout.movements).toEqual([]);
   });
 
+  it("never programmes isolation Movements", () => {
+    const isolationIds = getAllMovements()
+      .filter(({ tags }) => tags.includes("isolation"))
+      .map(({ id }) => id);
+    expect(isolationIds.length).toBeGreaterThan(0);
+
+    const workout = programWorkout(
+      {
+        floor: { availableEquipment: EQUIPMENT_PRESETS.fullGym },
+        avoidedMuscles: new Set(),
+      },
+      {
+        format: WorkoutFormat.Chipper,
+        movementCount: 6,
+        excludeMovements: getAllMovements()
+          .filter(({ id, tags }) => !tags.includes("isolation") && id !== "row")
+          .map(({ id }) => id),
+      },
+    );
+
+    expect(workout.movements.map(({ movementId }) => movementId)).toEqual([
+      "row",
+    ]);
+  });
+
   it("omits Movements loading an avoided Muscle", () => {
     const workout = programWorkout(
       {

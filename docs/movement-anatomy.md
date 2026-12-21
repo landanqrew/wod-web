@@ -1,7 +1,7 @@
 # Movement anatomy audit
 
 This document records the rules and representative evidence used to classify all
-78 entries in `MOVEMENT_LIBRARY`. It is a maintenance guide, not medical advice.
+104 entries in `MOVEMENT_LIBRARY`. It is a maintenance guide, not medical advice.
 
 ## Classification rules
 
@@ -32,6 +32,8 @@ This document records the rules and representative evidence used to classify all
 | Ergometers | Rowing combines leg drive with hip/trunk transfer and an upper-body pull. Cycling is lower-extremity dominant. Skiing combines a lat/triceps pull with trunk and hip extension. | [Rowing biomechanics systematic review](https://pubmed.ncbi.nlm.nih.gov/33397675/), [cycling biomechanics review](https://pubmed.ncbi.nlm.nih.gov/18796820/) |
 | Carries and sleds | Locomotor prime movers remain active while grip, upper back, shoulders, and trunk transmit an external load isometrically. The external load distinguishes these from unloaded walking. | [Strongman exercise biomechanics systematic review](https://pubmed.ncbi.nlm.nih.gov/31820223/), [sled-push muscle activation and kinematics](https://pubmed.ncbi.nlm.nih.gov/34833557/) |
 | Turkish get-up | Classification includes the changing lower-body, trunk, and bilateral shoulder demands across all seven stages rather than treating it as a simple press. | [Turkish get-up shoulder activity by stage](https://pubmed.ncbi.nlm.nih.gov/30691756/) |
+| Isolation accessories | Curls, raises, flyes, pullovers and triceps extensions keep only the target muscle as prime; grip and stabilizers are secondary. A held implement loads the shoulder, elbow and wrist. Curls, reverse flyes and pullovers report Pull; raises, flyes and extensions report Push, so balance reporting stays on the existing six patterns. These carry the `isolation` tag and are never chosen for generated WODs. | [Nippard tier lists](https://barbend.com/jeff-nippard-ranks-best-and-worst-biceps-exercises) |
+| Hip thrusts and bridges | Glutes are prime through hip extension; hamstrings, quads and adductors assist. The bar rests on the hips, so the spine, hips and knees are loaded but the upper limbs are not. | [Nippard glute tier list](https://barbend.com/news/jeff-nippard-best-glute-exercises/) |
 
 ## Maintenance
 

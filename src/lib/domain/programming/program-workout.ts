@@ -100,7 +100,7 @@ export function programWorkout(
     getAllMovements(),
     null,
     availableEquipment,
-  );
+  ).filter((movement) => !movement.tags.includes("isolation"));
 
   if (context.avoidedMuscles.size > 0) {
     available = available.filter((movement) =>
