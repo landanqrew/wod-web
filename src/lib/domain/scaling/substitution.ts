@@ -33,9 +33,10 @@ export interface SubstitutionResult {
 export function findSubstitution(
   movement: Movement,
   constraints: MovementConstraint | null,
-  equipment: EquipmentInventory
+  equipment: EquipmentInventory,
+  optedOut?: ReadonlySet<string>,
 ): SubstitutionResult {
-  const originalCheck = checkMovement(movement, constraints, equipment);
+  const originalCheck = checkMovement(movement, constraints, equipment, optedOut);
 
   // If the original is allowed, no substitution needed
   if (originalCheck.allowed) {
@@ -55,7 +56,7 @@ export function findSubstitution(
     const candidate = getMovement(subId);
     if (!candidate) continue;
 
-    const candidateCheck = checkMovement(candidate, constraints, equipment);
+    const candidateCheck = checkMovement(candidate, constraints, equipment, optedOut);
     if (candidateCheck.allowed) {
       return {
         original: movement,
@@ -70,9 +71,9 @@ export function findSubstitution(
   }
 
   // No direct substitute found -- broader library search by shared Muscle
-  const broadMatch = findBroadSubstitution(movement, constraints, equipment);
+  const broadMatch = findBroadSubstitution(movement, constraints, equipment, optedOut);
   if (broadMatch) {
-    const broadCheck = checkMovement(broadMatch, constraints, equipment);
+    const broadCheck = checkMovement(broadMatch, constraints, equipment, optedOut);
     return {
       original: movement,
       replacement: broadMatch,
@@ -108,7 +109,8 @@ export function findSubstitution(
 function findBroadSubstitution(
   original: Movement,
   constraints: MovementConstraint | null,
-  equipment: EquipmentInventory
+  equipment: EquipmentInventory,
+  optedOut?: ReadonlySet<string>,
 ): Movement | null {
   const originalMuscles = new Set([
     ...original.primaryMuscles,
@@ -136,7 +138,7 @@ function findBroadSubstitution(
     if (sharedMuscles === 0) continue;
 
     // Must pass constraints + equipment
-    const check = checkMovement(candidate, constraints, equipment);
+    const check = checkMovement(candidate, constraints, equipment, optedOut);
     if (!check.allowed) continue;
 
     // Score: higher is better

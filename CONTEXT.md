@@ -53,6 +53,14 @@ everything the affected part touches. The right tool for "my shoulder hurts"; a
 Load Adjustment is not. Where an Impediment says what a body cannot do right now,
 a Load Adjustment says what an athlete cannot do yet.
 
+**Movement Opt-Out**:
+An Athlete's standing choice never to be assigned one Movement. Reasonless and
+undated: it lasts until they opt back in. Personalisation substitutes it like an
+Impediment would, and solo generation never selects it; Programming ignores it.
+The right tool for "I don't do burpees", whether the cause is preference, a
+permanent condition, kit, or technique. An Impediment is for limits that end.
+_Avoid_: Exclusion, blacklist, ban
+
 **Recovery Window**:
 A Gym's constraint on its own programming calendar — the period after a Muscle is
 loaded during which the Gym should avoid loading it again. Reads only that Gym's

@@ -450,3 +450,19 @@ export const oneRepMaxes = pgTable(
     ),
   ],
 );
+
+/**
+ * Movements an athlete never wants assigned. Standing and reasonless: present
+ * means opted out, absent means opted in (ADR-0013).
+ */
+export const movementOptOuts = pgTable(
+  "movement_opt_outs",
+  {
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletes.id, { onDelete: "cascade" }),
+    movementId: text("movement_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.athleteId, t.movementId] })],
+);

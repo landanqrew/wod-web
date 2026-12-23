@@ -1,5 +1,6 @@
 import { and, eq, gte, isNull, lte, or } from "drizzle-orm";
 import { getStrengthProfile } from "./strength";
+import { getOptedOutMovementIds } from "./movement-opt-out";
 import { isDeepStrictEqual } from "node:util";
 import { db } from "../db";
 import {
@@ -134,9 +135,10 @@ export async function deriveAssignedWorkout(
         isNull(loadAdjustments.revokedAt),
       ),
     );
+  const optedOutMovementIds = await getOptedOutMovementIds(input.athleteId, tx);
   const athlete = athleteRow[0];
   if (!athlete) throw new Error("Athlete not found");
-  const context = rowToAthlete(athlete, impedimentRows);
+  const context = rowToAthlete(athlete, impedimentRows, optedOutMovementIds);
   context.equipment = new Set(
     floorRows.map(({ equipment }) => equipment as Equipment),
   );
@@ -144,7 +146,12 @@ export async function deriveAssignedWorkout(
   const allowedMovementIds = new Set(
     getAllMovements()
       .filter((movement) =>
-        checkMovement(movement, constraints, context.equipment).allowed,
+        checkMovement(
+          movement,
+          constraints,
+          context.equipment,
+          context.optedOutMovements,
+        ).allowed,
       )
       .map(({ id }) => id),
   );

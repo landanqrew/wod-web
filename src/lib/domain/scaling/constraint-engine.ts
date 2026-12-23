@@ -102,6 +102,9 @@ function getMinLoadPercent(constraints: MovementConstraint[]): number | undefine
   return Math.min(...caps);
 }
 
+/** Shown on the Roster; deliberately says no more than that the athlete opted out. */
+export const OPTED_OUT_REASON = "Opted out";
+
 /**
  * Check whether a specific movement is allowed given combined constraints
  * and available equipment.
@@ -109,10 +112,14 @@ function getMinLoadPercent(constraints: MovementConstraint[]): number | undefine
 export function checkMovement(
   movement: Movement,
   constraints: MovementConstraint | null,
-  equipment: EquipmentInventory
+  equipment: EquipmentInventory,
+  optedOut?: ReadonlySet<string>,
 ): MovementCheck {
   const reasons: string[] = [];
   const warnings: string[] = [];
+
+  // ── Movement Opt-Out ─────────────────────────────────────────────
+  if (optedOut?.has(movement.id)) reasons.push(OPTED_OUT_REASON);
 
   // ── Equipment check ──────────────────────────────────────────────
   for (const req of movement.equipment) {
@@ -245,9 +252,10 @@ function applicableLoadCap(
 export function filterAllowedMovements(
   movements: Movement[],
   constraints: MovementConstraint | null,
-  equipment: EquipmentInventory
+  equipment: EquipmentInventory,
+  optedOut?: ReadonlySet<string>,
 ): Movement[] {
   return movements.filter(
-    (m) => checkMovement(m, constraints, equipment).allowed
+    (m) => checkMovement(m, constraints, equipment, optedOut).allowed
   );
 }

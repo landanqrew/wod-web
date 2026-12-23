@@ -8,6 +8,7 @@ import { athletes, impediments } from "@/lib/db/schema";
 import { rowToAthlete } from "@/lib/db/mappers";
 import { auth } from "@/lib/auth";
 import type { Athlete } from "@/lib/domain/models/athlete";
+import { getOptedOutMovementIds } from "@/lib/training/movement-opt-out";
 
 /** The signed-in user, or null. Deduped per request. */
 export const getUser = cache(async () => {
@@ -15,17 +16,17 @@ export const getUser = cache(async () => {
   return session?.user ?? null;
 });
 
-/** Hydrate an athlete plus their impediments, which the engines need together. */
+/** Hydrate an athlete plus their impediments and opt-outs, which the engines need together. */
 export async function getAthleteById(athleteId: string): Promise<Athlete | null> {
   const [row] = await db.select().from(athletes).where(eq(athletes.id, athleteId)).limit(1);
   if (!row) return null;
 
-  const impedimentRows = await db
-    .select()
-    .from(impediments)
-    .where(eq(impediments.athleteId, row.id));
+  const [impedimentRows, optedOutMovementIds] = await Promise.all([
+    db.select().from(impediments).where(eq(impediments.athleteId, row.id)),
+    getOptedOutMovementIds(row.id),
+  ]);
 
-  return rowToAthlete(row, impedimentRows);
+  return rowToAthlete(row, impedimentRows, optedOutMovementIds);
 }
 
 /** The signed-in user's athlete profile, or null if onboarding is incomplete. */

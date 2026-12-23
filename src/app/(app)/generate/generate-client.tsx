@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Dices, Layers, Pencil, RefreshCw, Save, Zap } from "lucide-react";
@@ -39,12 +40,14 @@ export function GenerateClient({
   defaultDuration,
   athleteSex,
   allowedMovementIds,
+  optedOutCount,
 }: {
   benchmarks: Workout[];
   constraintNote: string | null;
   defaultDuration: number;
   athleteSex: Sex;
   allowedMovementIds: string[];
+  optedOutCount: number;
 }) {
   const router = useRouter();
   const [format, setFormat] = React.useState<WorkoutFormat>(WorkoutFormat.AMRAP);
@@ -288,6 +291,17 @@ export function GenerateClient({
           {constraintNote ? (
             <p className="rounded-lg border border-dashed border-warn/35 bg-warn/8 px-3 py-2.5 text-xs text-warn">
               {constraintNote}. Movements that mainly work those areas are left out automatically.
+            </p>
+          ) : null}
+
+          {optedOutCount > 0 ? (
+            <p className="text-xs text-muted-fg">
+              {optedOutCount === 1
+                ? "1 movement you opted out of is left out."
+                : `${optedOutCount} movements you opted out of are left out.`}{" "}
+              <Link href="/movements" className="text-ink underline underline-offset-2">
+                Manage movements
+              </Link>
             </p>
           ) : null}
 

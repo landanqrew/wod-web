@@ -66,7 +66,11 @@ export function rowToImpediment(row: ImpedimentRow): Impediment {
   };
 }
 
-export function rowToAthlete(row: AthleteRow, impedimentRows: ImpedimentRow[]): Athlete {
+export function rowToAthlete(
+  row: AthleteRow,
+  impedimentRows: ImpedimentRow[],
+  optedOutMovementIds: string[] = [],
+): Athlete {
   return {
     id: row.id,
     name: row.name,
@@ -78,6 +82,7 @@ export function rowToAthlete(row: AthleteRow, impedimentRows: ImpedimentRow[]): 
     notes: opt(row.notes),
     bodyweight: opt(row.bodyweight),
     experience: opt(row.experience) as TrainingExperience | undefined,
+    optedOutMovements: new Set(optedOutMovementIds),
   };
 }
 

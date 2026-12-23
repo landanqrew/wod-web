@@ -257,3 +257,19 @@ describe("generateWorkout", () => {
     }
   });
 });
+
+describe("generateWorkout with Movement Opt-Outs", () => {
+  it("never programmes a movement the athlete opted out of", () => {
+    const optedOut = new Set(["burpee", "run", "air_squat", "push_up", "pull_up", "thruster"]);
+    const athlete = {
+      ...createAthlete("test", "Test", Sex.Male, [...EQUIPMENT_PRESETS.fullGym]),
+      optedOutMovements: optedOut,
+    };
+    for (const format of [WorkoutFormat.AMRAP, WorkoutFormat.Chipper, WorkoutFormat.Strength]) {
+      for (let i = 0; i < 25; i++) {
+        const workout = generateWorkout(athlete, { format });
+        for (const p of workout.movements) expect(optedOut.has(p.movementId)).toBe(false);
+      }
+    }
+  });
+});
