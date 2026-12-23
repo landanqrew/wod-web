@@ -1,5 +1,10 @@
 import type { Movement } from "../models/movement";
-import type { MovementConstraint, Impediment } from "../models/impediment";
+import type {
+  Impediment,
+  MovementConstraint,
+  ScopedLoadCap,
+} from "../models/impediment";
+import { ImpedimentCategory } from "../models/impediment";
 import type { EquipmentInventory } from "../models/equipment";
 import { Equipment } from "../models/equipment";
 
@@ -17,9 +22,40 @@ export interface MovementCheck {
   warnings: string[];
 }
 
+/** Pregnancy and postpartum limit whole-body load, whatever area is recorded. */
+const WHOLE_BODY_CATEGORIES = new Set<ImpedimentCategory>([
+  ImpedimentCategory.Pregnancy,
+  ImpedimentCategory.Postpartum,
+]);
+
+/**
+ * An injury-type impediment caps only movements involving its affected area;
+ * pregnancy, postpartum, and impediments with no recorded area cap everything.
+ * Derived here rather than stored, so existing impediments pick it up as-is.
+ */
+function loadCapScope(impediment: Impediment): ScopedLoadCap | null {
+  const cap = impediment.constraints.maxLoadPercent;
+  if (cap === undefined || WHOLE_BODY_CATEGORIES.has(impediment.category)) {
+    return null;
+  }
+  if (
+    impediment.affectedMuscles.length === 0 &&
+    impediment.affectedJoints.length === 0
+  ) {
+    return null;
+  }
+  return {
+    maxLoadPercent: cap,
+    muscles: impediment.affectedMuscles,
+    joints: impediment.affectedJoints,
+  };
+}
+
 /**
  * Merge multiple impediment constraints into a single combined constraint.
- * Uses the most restrictive value for each field.
+ * Uses the most restrictive value for each field. Load caps from injury-type
+ * impediments are kept per affected area in `scopedLoadCaps`; only whole-body
+ * caps go into `maxLoadPercent`.
  */
 export function mergeConstraints(
   impediments: Impediment[]
@@ -27,6 +63,13 @@ export function mergeConstraints(
   if (impediments.length === 0) return null;
 
   const allConstraints = impediments.map((i) => i.constraints);
+  const scopedLoadCaps: ScopedLoadCap[] = [];
+  const wholeBodyCaps: MovementConstraint[] = [];
+  for (const impediment of impediments) {
+    const scoped = loadCapScope(impediment);
+    if (scoped) scopedLoadCaps.push(scoped);
+    else wholeBodyCaps.push(impediment.constraints);
+  }
 
   const merged: MovementConstraint = {
     avoidMuscles: [
@@ -43,8 +86,9 @@ export function mergeConstraints(
     allowProne: allConstraints.every((c) => c.allowProne),
     allowKipping: allConstraints.every((c) => c.allowKipping),
     allowHeavyAxialLoad: allConstraints.every((c) => c.allowHeavyAxialLoad),
-    // For load percent: use the lowest cap
-    maxLoadPercent: getMinLoadPercent(allConstraints),
+    // For load percent: the lowest whole-body cap; area caps apply per movement
+    maxLoadPercent: getMinLoadPercent(wholeBodyCaps),
+    scopedLoadCaps,
   };
 
   return merged;
@@ -155,9 +199,8 @@ export function checkMovement(
   }
 
   // ── Load cap ─────────────────────────────────────────────────────
-  let maxLoadPercent: number | undefined;
-  if (constraints.maxLoadPercent !== undefined) {
-    maxLoadPercent = constraints.maxLoadPercent;
+  const maxLoadPercent = applicableLoadCap(movement, constraints);
+  if (maxLoadPercent !== undefined) {
     if (maxLoadPercent === 0 && movement.loadType === "weighted") {
       reasons.push("All weighted loading restricted");
     } else if (maxLoadPercent > 0 && movement.loadType === "weighted") {
@@ -171,6 +214,29 @@ export function checkMovement(
     maxLoadPercent,
     warnings,
   };
+}
+
+/** True when the movement trains one of the Muscles or loads one of the joints. */
+function involvesArea(movement: Movement, cap: ScopedLoadCap): boolean {
+  return (
+    [...movement.primaryMuscles, ...movement.secondaryMuscles].some((muscle) =>
+      cap.muscles.includes(muscle),
+    ) || movement.loadedJoints.some((joint) => cap.joints.includes(joint))
+  );
+}
+
+/** The lowest of the whole-body cap and any area caps this movement falls under. */
+function applicableLoadCap(
+  movement: Movement,
+  constraints: MovementConstraint,
+): number | undefined {
+  const caps = [
+    constraints.maxLoadPercent,
+    ...(constraints.scopedLoadCaps ?? [])
+      .filter((cap) => involvesArea(movement, cap))
+      .map((cap) => cap.maxLoadPercent),
+  ].filter((cap): cap is number => cap !== undefined);
+  return caps.length === 0 ? undefined : Math.min(...caps);
 }
 
 /**

@@ -130,7 +130,12 @@ describe("generator constraint filtering", () => {
     ]);
 
     expect(merged).not.toBeNull();
-    expect(merged!.maxLoadPercent).toBe(50); // the lower of 80 and 50
+    // Injury caps stay with their area rather than capping every movement.
+    expect(merged!.maxLoadPercent).toBeUndefined();
+    expect(merged!.scopedLoadCaps).toEqual([
+      { maxLoadPercent: 80, muscles: [], joints: [Joint.Knees] },
+      { maxLoadPercent: 50, muscles: [Muscle.Shoulders], joints: [] },
+    ]);
     expect(merged!.allowKipping).toBe(false); // any `false` wins
     expect(merged!.avoidMuscles).toContain(Muscle.Shoulders);
   });

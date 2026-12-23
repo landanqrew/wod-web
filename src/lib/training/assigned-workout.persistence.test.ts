@@ -264,7 +264,8 @@ describe("Assigned Workout materialisation", () => {
     const deferred = await getAssignedWorkoutForAthlete(sessions[1].id, memberAthleteId);
     expect(deferred).toMatchObject({ reservationId: deferredReservationId });
     expect(deferred?.workout.movements[0].movementId).toBe("back_extension");
-    expect(deferred?.workout.movements[1].load).toBe(40);
+    // The knee injury's cap doesn't reach bench press; the 0.75 load adjustment does.
+    expect(deferred?.workout.movements[1].load).toBe(60);
     expect(deferred?.provenance).toMatchObject([
       { movementId: "adjusted", reps: "programmed", notes: "programmed" },
       { movementId: "programmed", load: "adjusted" },
@@ -286,7 +287,7 @@ describe("Assigned Workout materialisation", () => {
               expect.objectContaining({
                 field: "load",
                 programmedValue: 80,
-                assignedValue: 40,
+                assignedValue: 60,
                 provenance: "adjusted",
               }),
             ]),

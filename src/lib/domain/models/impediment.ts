@@ -52,6 +52,11 @@ export interface MovementConstraint {
   avoidTags: string[];
   /** Maximum percentage of 1RM allowed (undefined = no load restriction) */
   maxLoadPercent?: number;
+  /**
+   * Load caps that apply only to movements involving an area, set by
+   * `mergeConstraints`. `maxLoadPercent` above still applies to every movement.
+   */
+  scopedLoadCaps?: ScopedLoadCap[];
   /** Whether high-impact movements are allowed */
   allowHighImpact: boolean;
   /** Whether overhead movements are allowed */
@@ -66,6 +71,13 @@ export interface MovementConstraint {
   allowHeavyAxialLoad: boolean;
   /** Free-text notes for the athlete/coach */
   notes?: string;
+}
+
+/** A load cap limited to movements that train these Muscles or load these joints. */
+export interface ScopedLoadCap {
+  maxLoadPercent: number;
+  muscles: Muscle[];
+  joints: Joint[];
 }
 
 export interface AffectedBodyParts {
