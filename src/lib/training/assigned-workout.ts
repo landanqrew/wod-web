@@ -1,4 +1,5 @@
 import { and, eq, gte, isNull, lte, or } from "drizzle-orm";
+import { getStrengthProfile } from "./strength";
 import { isDeepStrictEqual } from "node:util";
 import { db } from "../db";
 import {
@@ -147,7 +148,11 @@ export async function deriveAssignedWorkout(
       )
       .map(({ id }) => id),
   );
-  const personalised = personaliseWorkout(input.programmedWorkout, context);
+  const strength = await getStrengthProfile(context, tx);
+  const personalised = personaliseWorkout(input.programmedWorkout, {
+    ...context,
+    strength,
+  });
   const programmedMovements = resolveProgrammedMovements(
     input.programmedWorkout,
     context.sex,

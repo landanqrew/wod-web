@@ -1,6 +1,11 @@
 import { Sex } from "./models/athlete";
 import { Modality } from "./models/body";
 import type { Movement } from "./models/movement";
+import { hasOneRepMaxModel } from "./strength/one-rep-max";
+
+/** Strength work defaults to 5 × 5 at 75% of One Rep Max. */
+export const STRENGTH_SETS = 5;
+export const STRENGTH_PERCENT_OF_MAX = 75;
 import {
   WorkoutFormat,
   type MovementPrescription,
@@ -58,6 +63,9 @@ export function createProgrammedMovementPrescription(
       break;
     case "weighted":
       prescription.reps = getDefaultReps(format, movement);
+      if (format === WorkoutFormat.Strength && hasOneRepMaxModel(movement.id)) {
+        prescription.percentOfMax = STRENGTH_PERCENT_OF_MAX;
+      }
       if (
         movement.defaultLoadMale !== undefined &&
         movement.defaultLoadFemale !== undefined

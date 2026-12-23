@@ -44,6 +44,11 @@ export interface MovementPrescription {
   load?: number;
   /** Programmed male/female load, resolved during Personalisation */
   rxLoad?: RxPair;
+  /**
+   * Load as a percentage of the athlete's One Rep Max (ADR-0010). Resolved during
+   * Personalisation; `rxLoad` is the fallback when no estimate exists.
+   */
+  percentOfMax?: number;
   /** Distance in meters (if applicable) */
   distance?: number;
   /** Duration in seconds (if applicable) */

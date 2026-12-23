@@ -31,6 +31,7 @@ export type MovementTag =
   | "isometric" // holds, planks
   | "plyometric" // explosive jumping movements
   | "rotational" // movements with twisting
+  | "conditioning" // loaded, but built for conditioning, not strength (wall balls, swings)
   | "isolation"; // single-joint accessory work, never picked for generated WODs
 
 /**

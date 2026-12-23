@@ -177,3 +177,58 @@ describe("programWorkout", () => {
     });
   });
 });
+
+describe("programWorkout: Strength", () => {
+  function strength(
+    movementCount: number,
+    availableEquipment = EQUIPMENT_PRESETS.fullGym,
+  ) {
+    return programWorkout(
+      { floor: { availableEquipment }, avoidedMuscles: new Set() },
+      { format: WorkoutFormat.Strength, movementCount },
+    );
+  }
+
+  it("only picks loaded Movements that can be progressively overloaded", () => {
+    for (let run = 0; run < 30; run += 1) {
+      for (const { movement } of strength(5).movements) {
+        expect(movement?.loadType).toBe("weighted");
+        expect(movement?.tags).not.toContain("conditioning");
+      }
+    }
+  });
+
+  it("spreads the session across movement patterns", () => {
+    for (let run = 0; run < 30; run += 1) {
+      const patterns = strength(4).movements.map(
+        ({ movement }) => movement?.movementPatterns[0],
+      );
+      expect(new Set(patterns).size).toBe(4);
+    }
+  });
+
+  it("falls back to bodyweight strength work, never cardio, without equipment", () => {
+    for (let run = 0; run < 30; run += 1) {
+      for (const { movement } of strength(3, EQUIPMENT_PRESETS.bodyweight).movements) {
+        expect(movement?.modality).toBe("gymnastics");
+        expect(movement?.tags).not.toContain("high_impact");
+        expect(movement?.tags).not.toContain("plyometric");
+      }
+    }
+  });
+});
+
+describe("programWorkout: Strength prescriptions", () => {
+  it("programmes 5 × 5 at 75% with the Rx Pair as fallback", () => {
+    const workout = programWorkout(
+      { floor: { availableEquipment: EQUIPMENT_PRESETS.fullGym }, avoidedMuscles: new Set() },
+      { format: WorkoutFormat.Strength, movementCount: 3 },
+    );
+    expect(workout.rounds).toBe(5);
+    for (const prescription of workout.movements) {
+      expect(prescription.reps).toBe(5);
+      expect(prescription.percentOfMax).toBe(75);
+      expect(prescription.rxLoad).toBeDefined();
+    }
+  });
+});

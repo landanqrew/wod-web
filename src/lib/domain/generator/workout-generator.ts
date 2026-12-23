@@ -7,6 +7,7 @@ import {
   type ProgramOptions,
 } from "../programming";
 import { filterAllowedMovements, mergeConstraints } from "../scaling";
+import type { StrengthProfile } from "../strength/one-rep-max";
 
 /** Backwards-compatible options for solo workout generation. */
 export type GenerateOptions = ProgramOptions;
@@ -15,6 +16,7 @@ export type GenerateOptions = ProgramOptions;
 export function generateWorkout(
   athlete: Athlete,
   options: GenerateOptions,
+  strength?: StrengthProfile,
 ): Workout {
   // Preserve the legacy solo selector's candidate pool. Programming itself stays
   // athlete-independent; the compatibility facade passes only Movement IDs.
@@ -42,7 +44,7 @@ export function generateWorkout(
     },
   );
 
-  return personaliseWorkout(programmedWorkout, athlete).workout;
+  return personaliseWorkout(programmedWorkout, { ...athlete, strength }).workout;
 }
 
 function getSoloCalorieTarget(format: WorkoutFormat, sex: Sex): number {

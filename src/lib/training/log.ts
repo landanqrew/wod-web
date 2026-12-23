@@ -14,6 +14,7 @@ import { getPRs } from "@/lib/data/training";
 import { newId } from "@/lib/ids";
 import { assignedWorkoutResultSchema, logResultSchema } from "@/lib/validation";
 import { PRTracker } from "@/lib/domain/tracking/pr-tracker";
+import { learnLoadsFromResult } from "./strength";
 import type { Workout } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
 
@@ -66,6 +67,7 @@ export async function logResultForAthlete(
 
   const prs = new PRTracker(await getPRs(athleteId)).detectPRs(result);
   if (prs.length > 0) await db.insert(personalRecords).values(prs.map(prToRow));
+  await learnLoadsFromResult(athleteId, result, input.loadFeedback);
 
   return { result, prs };
 }
@@ -147,6 +149,7 @@ export async function logAssignedWorkoutResultForAthlete(
     );
     const prs = new PRTracker(existingPRs).detectPRs(result);
     if (prs.length > 0) await tx.insert(personalRecords).values(prs.map(prToRow));
+    await learnLoadsFromResult(athleteId, result, input.loadFeedback, now, tx);
     return { result, prs };
   });
 }

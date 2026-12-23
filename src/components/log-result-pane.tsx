@@ -14,6 +14,13 @@ import { DifficultyTier } from "@/lib/domain/models/movement";
 import { getMovement } from "@/lib/domain/movements/library";
 import { formatPRValue, parseClock, TIER_LABELS } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { LoadFeedback } from "@/lib/domain/strength/one-rep-max";
+
+const FEEDBACK_OPTIONS: { value: LoadFeedback; label: string }[] = [
+  { value: "too_light", label: "Too light" },
+  { value: "just_right", label: "Just right" },
+  { value: "too_heavy", label: "Too heavy" },
+];
 
 type Props = {
   open: boolean;
@@ -37,6 +44,8 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
     Object.fromEntries(workout.movements.map((m) => [m.movementId, m.load ? String(m.load) : ""]))
   );
 
+  const [feedback, setFeedback] = React.useState<Record<string, LoadFeedback>>({});
+
   const setScoreField = (key: string, value: string) => setScore((prev) => ({ ...prev, [key]: value }));
 
   async function save() {
@@ -57,6 +66,16 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
           reps: m.reps,
           rx,
         })),
+        loadFeedback: Object.entries(feedback).map(([movementId, value]) => {
+          const prescription = workout.movements.find((m) => m.movementId === movementId);
+          const load = loads[movementId] ? Number(loads[movementId]) : undefined;
+          return {
+            movementId,
+            feedback: value,
+            load: load && load > 0 ? load : undefined,
+            reps: prescription?.reps && prescription.reps <= 10 ? prescription.reps : undefined,
+          };
+        }),
         notes: notes || undefined,
       };
       const { prs } = classSessionId
@@ -164,7 +183,8 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
               {workout.movements.map((m) => {
                 const movement = m.movement ?? getMovement(m.movementId);
                 return (
-                  <div key={m.movementId} className="flex items-center gap-3">
+                  <div key={m.movementId} className="flex flex-col gap-1.5">
+                  <div className="flex items-center gap-3">
                     <span className="min-w-0 flex-1 truncate text-[13px]">{movement?.name ?? m.movementId}</span>
                     <Input
                       type="number"
@@ -179,6 +199,34 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
                       }
                       className="w-24 py-1.5 text-right font-mono text-[13px]"
                     />
+                  </div>
+                  {movement?.loadType === "weighted" ? (
+                    <div className="flex gap-1" role="group" aria-label={`How did the ${movement.name} load feel?`}>
+                      {FEEDBACK_OPTIONS.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={feedback[m.movementId] === option.value}
+                          onClick={() =>
+                            setFeedback((prev) => {
+                              const next = { ...prev };
+                              if (next[m.movementId] === option.value) delete next[m.movementId];
+                              else next[m.movementId] = option.value;
+                              return next;
+                            })
+                          }
+                          className={cn(
+                            "cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] transition",
+                            feedback[m.movementId] === option.value
+                              ? "border-primary/50 bg-primary font-semibold text-on-primary"
+                              : "border-border-hi text-muted-fg hover:bg-muted hover:text-ink",
+                          )}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                   </div>
                 );
               })}

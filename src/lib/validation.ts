@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { WorkoutFormat, ScoreType, SessionBlockType } from "@/lib/domain/models/workout";
-import { Sex } from "@/lib/domain/models/athlete";
+import { Sex, TrainingExperience } from "@/lib/domain/models/athlete";
 import { Equipment } from "@/lib/domain/models/equipment";
 import { Joint, Modality, MovementPattern, Muscle } from "@/lib/domain/models/body";
 import { DifficultyTier } from "@/lib/domain/models/movement";
@@ -20,6 +20,7 @@ export const prescriptionSchema = z.object({
   distance: z.number().nonnegative().optional(),
   duration: z.number().nonnegative().optional(),
   calories: z.number().nonnegative().optional(),
+  percentOfMax: z.number().int().min(30).max(100).optional(),
   notes: z.string().max(400).optional(),
 });
 
@@ -164,6 +165,34 @@ export const movementResultSchema = z.object({
   rx: z.boolean(),
 });
 
+export const loadFeedbackSchema = z
+  .array(
+    z.object({
+      movementId: z.string().min(1),
+      feedback: z.enum(["too_light", "just_right", "too_heavy"]),
+      /** The load used, for a first estimate when nothing else is known. */
+      load: z.number().positive().max(2000).optional(),
+      reps: z.number().int().positive().max(10).optional(),
+    }),
+  )
+  .max(20);
+
+/** Optional onboarding / profile questions that seed load estimates. */
+export const strengthBasicsSchema = z.object({
+  bodyweight: z.number().int().min(60).max(600).optional(),
+  experience: enumOf(TrainingExperience).optional(),
+  keyLifts: z
+    .array(
+      z.object({
+        movementId: z.enum(["back_squat", "deadlift", "bench_press", "strict_press"]),
+        load: z.number().positive().max(2000),
+        reps: z.number().int().min(1).max(10),
+      }),
+    )
+    .max(4)
+    .default([]),
+});
+
 export const logResultSchema = z.object({
   /** Persist the workout first when logging something freshly generated. */
   workout: workoutSchema.optional(),
@@ -181,6 +210,8 @@ export const logResultSchema = z.object({
   rx: z.boolean(),
   scalingTier: enumOf(DifficultyTier).optional(),
   movementResults: z.array(movementResultSchema).max(20),
+  /** "Too light / just right / too heavy" per weighted movement. */
+  loadFeedback: loadFeedbackSchema.optional(),
   notes: z.string().max(2000).optional(),
 });
 
@@ -230,6 +261,8 @@ export const onboardingSchema = z.object({
   preferredDuration: z.number().int().min(10).max(180),
   framework: z.string().max(40).optional(),
   impediments: z.array(impedimentInputSchema).max(6).default([]),
+  /** Optional answers that seed starting loads. */
+  strength: strengthBasicsSchema.optional(),
 });
 
 export const gymFloorEntrySchema = z.object({

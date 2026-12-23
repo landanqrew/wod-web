@@ -92,6 +92,10 @@ export const athletes = pgTable(
     equipment: jsonb("equipment").$type<string[]>().notNull().default([]),
     preferredDuration: integer("preferred_duration"),
     framework: text("framework"),
+    /** Pounds; optional, only used to estimate starting loads. */
+    bodyweight: integer("bodyweight"),
+    /** TrainingExperience; optional, only used to estimate starting loads. */
+    experience: text("experience"),
     notes: text("notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -414,4 +418,35 @@ export const trainingSessions = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("training_sessions_athlete_idx").on(t.athleteId, t.date)]
+);
+
+/**
+ * One Rep Max history per Athlete per Movement (ADR-0010, ADR-0012). Append-only:
+ * the current value is the latest record that is less than a year old.
+ */
+export const oneRepMaxes = pgTable(
+  "one_rep_maxes",
+  {
+    id: text("id").primaryKey(),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletes.id, { onDelete: "cascade" }),
+    movementId: text("movement_id").notNull(),
+    /** Pounds; per implement for dumbbell and kettlebell lifts. */
+    value: integer("value").notNull(),
+    /** OneRepMaxSource: reported | logged | feedback */
+    source: text("source").notNull(),
+    workoutResultId: text("workout_result_id").references(() => workoutResults.id, {
+      onDelete: "set null",
+    }),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("one_rep_maxes_athlete_movement_idx").on(t.athleteId, t.movementId, t.recordedAt),
+    check("one_rep_maxes_value_check", sql`${t.value} > 0`),
+    check(
+      "one_rep_maxes_source_check",
+      sql`${t.source} in ('reported', 'logged', 'feedback')`,
+    ),
+  ],
 );

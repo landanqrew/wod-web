@@ -8,6 +8,7 @@ import { requireAthlete } from "@/lib/data/athlete";
 import { hydrateWorkout } from "@/lib/data/training";
 import { logAssignedWorkoutResultForAthlete, logResultForAthlete, upsertWorkout } from "@/lib/training/log";
 import { newId } from "@/lib/ids";
+import { getStrengthProfile } from "@/lib/training/strength";
 import { generateOptionsSchema, saveSessionSchema, workoutSchema } from "@/lib/validation";
 import { generateWorkout } from "@/lib/domain/generator/workout-generator";
 import type { GenerateOptions } from "@/lib/domain/generator/workout-generator";
@@ -22,7 +23,8 @@ import type { WarmUpDrill, CoolDownDrill } from "@/lib/domain/generator/warmup-e
 export async function generateWorkoutAction(raw: unknown): Promise<Workout> {
   const athlete = await requireAthlete();
   const options = generateOptionsSchema.parse(raw) as GenerateOptions;
-  return hydrateWorkout(generateWorkout(athlete, options));
+  const strength = await getStrengthProfile(athlete);
+  return hydrateWorkout(generateWorkout(athlete, options, strength));
 }
 
 export async function scaleWorkoutAction(raw: unknown): Promise<ScaledWorkout[]> {

@@ -2,7 +2,7 @@ import * as React from "react";
 import { Pill } from "@/components/ui/pill";
 import { getMovement } from "@/lib/domain/movements/library";
 import { formatLabel, titleCase } from "@/lib/format";
-import type { Workout } from "@/lib/domain/models/workout";
+import { WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
 import { cn } from "@/lib/utils";
 
 /**
@@ -39,7 +39,11 @@ export function WorkoutCard({
 
       <div className="flex flex-wrap gap-1.5 px-5 pt-3.5">
         <Pill tone="format">{formatLabel(workout.format)}</Pill>
-        {workout.rounds ? <Pill tone="neutral">{workout.rounds} rounds</Pill> : null}
+        {workout.rounds ? (
+          <Pill tone="neutral">
+            {workout.rounds} {workout.format === WorkoutFormat.Strength ? "sets" : "rounds"}
+          </Pill>
+        ) : null}
         {workout.timeCap ? <Pill tone="neutral">Cap {workout.timeCap}:00</Pill> : null}
         {workout.emomMinutes ? <Pill tone="neutral">{workout.emomMinutes} min</Pill> : null}
         {workout.workInterval ? (
@@ -86,7 +90,12 @@ export function WorkoutCard({
                 ) : null}
               </span>
               {p.load ? (
-                <span className="shrink-0 font-mono text-[13px] text-muted-fg">{p.load} lb</span>
+                <span className="shrink-0 font-mono text-[13px] text-muted-fg">
+                  {p.load} lb
+                  {p.percentOfMax !== undefined ? (
+                    <span className="ml-1.5 text-subtle">@ {p.percentOfMax}%</span>
+                  ) : null}
+                </span>
               ) : null}
             </li>
           );
