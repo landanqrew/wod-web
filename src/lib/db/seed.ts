@@ -250,9 +250,17 @@ async function seedDemoAthlete() {
   );
 }
 
+/**
+ * `--benchmarks-only` seeds the shared reference data without the demo athlete,
+ * whose credentials are public — use it for any database reachable from the web.
+ */
 async function main() {
   await seedBenchmarks();
-  await seedDemoAthlete();
+  if (process.argv.includes("--benchmarks-only")) {
+    console.log("skipped the demo athlete (--benchmarks-only)");
+  } else {
+    await seedDemoAthlete();
+  }
   await pool.end();
 }
 
