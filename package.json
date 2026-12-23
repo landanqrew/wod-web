@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/lib/db/migrate.ts",
-    "db:seed": "tsx src/lib/db/seed.ts"
+    "db:seed": "tsx src/lib/db/seed.ts",
+    "db:seed:benchmarks": "tsx src/lib/db/seed.ts --benchmarks-only"
   },
   "dependencies": {
     "better-auth": "^1.6.26",
