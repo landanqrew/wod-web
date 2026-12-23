@@ -6,7 +6,10 @@ import {
 import type { Movement } from "../models/movement";
 import { ScoreType, WorkoutFormat, type Workout } from "../models/workout";
 import { getAllMovements } from "../movements/library";
-import { createProgrammedMovementPrescription } from "../prescription";
+import {
+  createProgrammedMovementPrescription,
+  STRENGTH_SETS,
+} from "../prescription";
 import { filterAllowedMovements } from "../scaling";
 
 export interface ProgrammingFloor {
@@ -63,7 +66,7 @@ const FORMAT_DEFAULTS: Record<
     workInterval: 60,
     restInterval: 60,
   },
-  [WorkoutFormat.Strength]: { movementCount: 1 },
+  [WorkoutFormat.Strength]: { movementCount: 1, rounds: STRENGTH_SETS },
   [WorkoutFormat.Chipper]: { movementCount: 6, timeCap: 25 },
   [WorkoutFormat.Ladder]: { movementCount: 2, timeCap: 15 },
 };

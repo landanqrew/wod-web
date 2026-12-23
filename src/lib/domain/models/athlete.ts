@@ -6,6 +6,16 @@ export enum Sex {
   Female = "female",
 }
 
+/** Self-reported lifting background, used to estimate loads before any are logged. */
+export enum TrainingExperience {
+  /** New to lifting, or back after a long break */
+  New = "new",
+  /** Lifts regularly, under about two years */
+  Some = "some",
+  /** Two or more years of consistent lifting */
+  Experienced = "experienced",
+}
+
 /**
  * An athlete's profile containing their preferences,
  * available equipment, and active impediments.
@@ -24,6 +34,10 @@ export interface Athlete {
   framework?: string;
   /** Notes */
   notes?: string;
+  /** Bodyweight in pounds, if the athlete shared it */
+  bodyweight?: number;
+  /** Lifting background, if the athlete shared it */
+  experience?: TrainingExperience;
 }
 
 /**

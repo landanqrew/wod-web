@@ -8,7 +8,7 @@ import type {
   workouts,
 } from "./schema";
 import type { Athlete } from "@/lib/domain/models/athlete";
-import { Sex } from "@/lib/domain/models/athlete";
+import { Sex, TrainingExperience } from "@/lib/domain/models/athlete";
 import type { Equipment } from "@/lib/domain/models/equipment";
 import type { Impediment } from "@/lib/domain/models/impediment";
 import {
@@ -76,6 +76,8 @@ export function rowToAthlete(row: AthleteRow, impedimentRows: ImpedimentRow[]): 
     preferredDuration: opt(row.preferredDuration),
     framework: opt(row.framework),
     notes: opt(row.notes),
+    bodyweight: opt(row.bodyweight),
+    experience: opt(row.experience) as TrainingExperience | undefined,
   };
 }
 

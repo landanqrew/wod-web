@@ -4,11 +4,57 @@ import { getMovement } from "../movements/library";
 import { mergeConstraints } from "../scaling/constraint-engine";
 import { findSubstitution } from "../scaling/substitution";
 import { createMovementPrescription } from "../prescription";
+import type { Movement } from "../models/movement";
+import {
+  estimateOneRepMax,
+  loadAtPercent,
+  type OneRepMaxBasis,
+  type StrengthProfile,
+} from "../strength/one-rep-max";
 
 export type PersonalisationContext = Pick<
   Athlete,
   "sex" | "equipment" | "impediments"
->;
+> & {
+  /** One Rep Max data; without it percentage loads fall back to the Rx Pair. */
+  strength?: StrengthProfile;
+  now?: Date;
+};
+
+const BASIS_LABEL: Record<OneRepMaxBasis, string> = {
+  record: "your One Rep Max",
+  key_lift: "a One Rep Max estimated from your key lifts",
+  standards: "a One Rep Max estimated from your experience and bodyweight",
+};
+
+/**
+ * Resolve "@ N%" against the athlete's One Rep Max. A load cap becomes a ceiling
+ * of that share of the One Rep Max (ADR-0010). Undefined: keep the Rx fallback.
+ */
+function resolvePercentLoad(
+  percentOfMax: number | undefined,
+  movement: Movement,
+  loadScale: number,
+  context: PersonalisationContext,
+): { load: number; explanation: string } | undefined {
+  if (percentOfMax === undefined || !context.strength) return undefined;
+  if (movement.loadType !== "weighted") return undefined;
+  const estimate = estimateOneRepMax(
+    movement.id,
+    context.strength,
+    context.now ?? new Date(),
+  );
+  if (!estimate) return undefined;
+  const target = loadAtPercent(estimate.value, percentOfMax, movement);
+  const load =
+    loadScale < 1
+      ? Math.min(target, loadAtPercent(estimate.value, loadScale * 100, movement))
+      : target;
+  return {
+    load,
+    explanation: `${percentOfMax}% of ${BASIS_LABEL[estimate.basis]} (${estimate.value} lb)`,
+  };
+}
 
 export interface PersonalisationChange {
   movementIndex: number;
@@ -85,7 +131,12 @@ export function personaliseWorkout(
     const substituted = result.replacement.id !== prescription.movementId;
     const scalesExistingLoad =
       athletePrescription.load !== undefined && result.loadScale !== 1;
-    if (!substituted && !scalesExistingLoad && !resolvedRxPair) {
+    if (
+      !substituted &&
+      !scalesExistingLoad &&
+      !resolvedRxPair &&
+      prescription.percentOfMax === undefined
+    ) {
       return { ...prescription };
     }
 
@@ -148,6 +199,17 @@ export function personaliseWorkout(
       );
     }
 
+    const percentLoad = resolvePercentLoad(
+      prescription.percentOfMax,
+      result.replacement,
+      result.loadScale,
+      context,
+    );
+    if (percentLoad) {
+      personalised.load = percentLoad.load;
+      personalised.percentOfMax = prescription.percentOfMax;
+    }
+
     if (
       substituted ||
       resolvedRxPair ||
@@ -158,9 +220,11 @@ export function personaliseWorkout(
         originalMovementId: prescription.movementId,
         personalisedMovementId: result.replacement.id,
         explanations: [
-          ...(resolvedRxPair && !substituted
-            ? [`Resolved Rx Pair for ${context.sex} Athlete`]
-            : []),
+          ...(percentLoad
+            ? [percentLoad.explanation]
+            : resolvedRxPair && !substituted
+              ? [`Resolved Rx Pair for ${context.sex} Athlete`]
+              : []),
           ...result.originalReasons,
           ...result.replacementWarnings,
         ],

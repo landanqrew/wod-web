@@ -349,3 +349,84 @@ describe("createMovementPrescription", () => {
     ).not.toHaveProperty("duration");
   });
 });
+
+describe("personaliseWorkout: percentage loads", () => {
+  const now = new Date("2026-12-23T12:00:00Z");
+  function strengthWorkout(movementId: string, percentOfMax = 75): Workout {
+    const workout = workoutWith(movementId);
+    workout.format = WorkoutFormat.Strength;
+    workout.movements[0].reps = 5;
+    workout.movements[0].percentOfMax = percentOfMax;
+    workout.movements[0].rxLoad = { male: 225, female: 155 };
+    return workout;
+  }
+  const squatter = {
+    sex: Sex.Male,
+    records: [
+      { movementId: "back_squat", value: 300, source: "reported" as const, recordedAt: "2026-12-01T00:00:00Z" },
+    ],
+  };
+
+  it("resolves a percentage against the athlete's One Rep Max", () => {
+    const result = personaliseWorkout(strengthWorkout("back_squat"), {
+      sex: Sex.Male,
+      equipment: EQUIPMENT_PRESETS.fullGym,
+      impediments: [],
+      strength: squatter,
+      now,
+    });
+    expect(result.workout.movements[0].load).toBe(225);
+    expect(result.workout.movements[0].percentOfMax).toBe(75);
+    expect(result.changes[0].explanations.join(" ")).toContain("75% of your One Rep Max (300 lb)");
+  });
+
+  it("estimates related lifts from a key lift", () => {
+    const result = personaliseWorkout(strengthWorkout("front_squat"), {
+      sex: Sex.Male,
+      equipment: EQUIPMENT_PRESETS.fullGym,
+      impediments: [],
+      strength: squatter,
+      now,
+    });
+    // 300 × 0.85 = 255; 75% = 191 → 190
+    expect(result.workout.movements[0].load).toBe(190);
+  });
+
+  it("falls back to the Rx Pair when nothing is known", () => {
+    const result = personaliseWorkout(strengthWorkout("back_squat"), {
+      sex: Sex.Male,
+      equipment: EQUIPMENT_PRESETS.fullGym,
+      impediments: [],
+      strength: { sex: Sex.Male, records: [] },
+      now,
+    });
+    expect(result.workout.movements[0].load).toBe(225);
+    expect(result.changes[0].explanations.join(" ")).toContain("Rx Pair");
+  });
+
+  it("treats a load cap as a ceiling on the One Rep Max share", () => {
+    const result = personaliseWorkout(strengthWorkout("back_squat", 90), {
+      sex: Sex.Male,
+      equipment: EQUIPMENT_PRESETS.fullGym,
+      impediments: [
+        {
+          id: "knee",
+          category: ImpedimentCategory.AcuteInjury,
+          severity: ImpedimentSeverity.Mild,
+          affectedMuscles: [],
+          affectedJoints: [Joint.Knees],
+          description: "Knee strain",
+          startDate: "2026-12-01",
+          constraints: buildInjuryConstraints(
+            { muscles: [], joints: [Joint.Knees] },
+            ImpedimentSeverity.Mild,
+          ),
+        },
+      ],
+      strength: squatter,
+      now,
+    });
+    // 90% would be 270, but the mild knee cap holds it to 80% of 300.
+    expect(result.workout.movements[0].load).toBe(240);
+  });
+});

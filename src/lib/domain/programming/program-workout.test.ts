@@ -217,3 +217,18 @@ describe("programWorkout: Strength", () => {
     }
   });
 });
+
+describe("programWorkout: Strength prescriptions", () => {
+  it("programmes 5 × 5 at 75% with the Rx Pair as fallback", () => {
+    const workout = programWorkout(
+      { floor: { availableEquipment: EQUIPMENT_PRESETS.fullGym }, avoidedMuscles: new Set() },
+      { format: WorkoutFormat.Strength, movementCount: 3 },
+    );
+    expect(workout.rounds).toBe(5);
+    for (const prescription of workout.movements) {
+      expect(prescription.reps).toBe(5);
+      expect(prescription.percentOfMax).toBe(75);
+      expect(prescription.rxLoad).toBeDefined();
+    }
+  });
+});
