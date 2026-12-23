@@ -131,7 +131,10 @@ export function programWorkout(
     if (preferred.length >= movementCount) available = preferred;
   }
 
-  const selected = selectDiverseMovements(available, movementCount);
+  const selected =
+    options.format === WorkoutFormat.Strength
+      ? selectStrengthMovements(available, movementCount)
+      : selectDiverseMovements(available, movementCount);
   const timeCap = TIME_CAP_FORMATS.has(options.format)
     ? options.timeCap ?? defaults.timeCap
     : undefined;
@@ -171,6 +174,68 @@ export function programWorkout(
       restInterval,
     }),
   };
+}
+
+/** Patterns a strength session rotates through, big lifts first. */
+const STRENGTH_PATTERN_ORDER = [
+  MovementPattern.Squat,
+  MovementPattern.Hinge,
+  MovementPattern.Push,
+  MovementPattern.Pull,
+  MovementPattern.Carry,
+  MovementPattern.Core,
+];
+
+/**
+ * Strength work needs resistance that can keep going up: loaded Movements that
+ * aren't conditioning pieces. Without enough of them (a bodyweight floor), fall
+ * back to gymnastics strength work, never cardio or jumping.
+ */
+function strengthPool(pool: Movement[], count: number): Movement[] {
+  const loaded = pool.filter(
+    (movement) =>
+      movement.loadType === "weighted" &&
+      !movement.tags.includes("conditioning"),
+  );
+  if (loaded.length >= count) return loaded;
+  const bodyweightStrength = pool.filter(
+    (movement) =>
+      movement.loadType === "bodyweight" &&
+      movement.modality === Modality.Gymnastics &&
+      !movement.tags.some((tag) =>
+        ["high_impact", "plyometric", "conditioning"].includes(tag),
+      ),
+  );
+  return [...loaded, ...bodyweightStrength];
+}
+
+/** One Movement per primary pattern in turn: squat, hinge, push, pull, … */
+function selectStrengthMovements(pool: Movement[], count: number): Movement[] {
+  const candidates = strengthPool(pool, count);
+  const byPattern = new Map<MovementPattern, Movement[]>();
+  for (const movement of candidates) {
+    const pattern = movement.movementPatterns[0];
+    if (pattern === undefined) continue;
+    byPattern.set(pattern, [...(byPattern.get(pattern) ?? []), movement]);
+  }
+
+  const selected: Movement[] = [];
+  const usedIds = new Set<string>();
+  while (selected.length < count) {
+    const before = selected.length;
+    for (const pattern of STRENGTH_PATTERN_ORDER) {
+      if (selected.length >= count) break;
+      const options = (byPattern.get(pattern) ?? []).filter(
+        (movement) => !usedIds.has(movement.id),
+      );
+      if (options.length === 0) continue;
+      const movement = options[Math.floor(Math.random() * options.length)];
+      selected.push(movement);
+      usedIds.add(movement.id);
+    }
+    if (selected.length === before) break;
+  }
+  return selected;
 }
 
 function selectDiverseMovements(pool: Movement[], count: number): Movement[] {
