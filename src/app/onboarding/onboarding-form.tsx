@@ -16,6 +16,11 @@ import {
 } from "@/lib/domain/models/impediment";
 import { titleCase } from "@/lib/format";
 import { localDateInTimeZone } from "@/lib/domain/scheduling/expand-class-schedule";
+import {
+  emptyStrengthBasics,
+  StrengthBasicsFields,
+  strengthBasicsInput,
+} from "@/components/strength-basics-fields";
 
 const PRESETS = [
   { key: "fullGym", label: "Full gym" },
@@ -48,6 +53,7 @@ export function OnboardingForm({ defaultName }: { defaultName: string }) {
     ...EQUIPMENT_PRESETS.fullGym,
   ]);
   const [impedimentDrafts, setImpedimentDrafts] = React.useState<ImpedimentDraft[]>([]);
+  const [strength, setStrength] = React.useState(() => emptyStrengthBasics());
   const [pending, setPending] = React.useState(false);
 
   function applyPreset(key: (typeof PRESETS)[number]["key"]) {
@@ -81,6 +87,7 @@ export function OnboardingForm({ defaultName }: { defaultName: string }) {
   }
 
   async function submit() {
+    const strengthInput = strengthBasicsInput(strength);
     if (equipment.length === 0) {
       toast.error("Pick at least one piece of equipment (or Bodyweight).");
       return;
@@ -106,6 +113,7 @@ export function OnboardingForm({ defaultName }: { defaultName: string }) {
           weeksPostpartum:
             d.category === ImpedimentCategory.Postpartum ? (d.weeksPostpartum ?? 0) : undefined,
         })),
+        strength: strengthInput,
       });
     } catch (err) {
       // A redirect throws by design; anything else is a real failure.
@@ -321,6 +329,17 @@ export function OnboardingForm({ defaultName }: { defaultName: string }) {
             </div>
           ))
         )}
+      </Card>
+
+      <Card className="flex flex-col gap-4 p-5">
+        <div>
+          <h2 className="font-bold">Starting weights</h2>
+          <p className="mt-0.5 text-xs text-subtle">
+            Optional. Answer what you know and skip the rest: these set your first loads, and
+            the app adjusts from what you log.
+          </p>
+        </div>
+        <StrengthBasicsFields value={strength} onChange={setStrength} />
       </Card>
 
       <div className="flex justify-end">

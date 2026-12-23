@@ -208,6 +208,9 @@ export function personaliseWorkout(
     if (percentLoad) {
       personalised.load = percentLoad.load;
       personalised.percentOfMax = prescription.percentOfMax;
+    } else {
+      // Unresolved: the athlete gets the Rx fallback, so don't label it "@ N%".
+      delete personalised.percentOfMax;
     }
 
     if (

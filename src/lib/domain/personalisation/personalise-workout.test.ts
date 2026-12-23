@@ -401,6 +401,7 @@ describe("personaliseWorkout: percentage loads", () => {
       now,
     });
     expect(result.workout.movements[0].load).toBe(225);
+    expect(result.workout.movements[0].percentOfMax).toBeUndefined();
     expect(result.changes[0].explanations.join(" ")).toContain("Rx Pair");
   });
 

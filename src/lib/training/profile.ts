@@ -14,6 +14,7 @@ import {
 import type { Joint, Muscle } from "@/lib/domain/models/body";
 import type { z } from "zod";
 import { reconcileAssignedWorkoutsForAthleteInTransaction } from "./assigned-workout";
+import { saveStrengthBasics } from "./strength";
 
 export type ImpedimentInput = z.infer<typeof impedimentInputSchema>;
 
@@ -71,6 +72,8 @@ export async function createAthleteProfile(userId: string, raw: unknown): Promis
       .insert(impediments)
       .values(input.impediments.map((imp) => impedimentRow(athleteId, imp)));
   }
+
+  if (input.strength) await saveStrengthBasics(athleteId, input.strength);
 
   return athleteId;
 }

@@ -261,6 +261,8 @@ export const onboardingSchema = z.object({
   preferredDuration: z.number().int().min(10).max(180),
   framework: z.string().max(40).optional(),
   impediments: z.array(impedimentInputSchema).max(6).default([]),
+  /** Optional answers that seed starting loads. */
+  strength: strengthBasicsSchema.optional(),
 });
 
 export const gymFloorEntrySchema = z.object({

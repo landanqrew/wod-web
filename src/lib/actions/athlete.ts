@@ -11,6 +11,7 @@ import {
   createAthleteProfile,
   removeImpedimentFor,
 } from "@/lib/training/profile";
+import { saveStrengthBasics } from "@/lib/training/strength";
 
 export async function completeOnboarding(raw: unknown) {
   const user = await getUser();
@@ -51,5 +52,14 @@ export async function updateEquipment(equipment: string[]) {
     .set({ equipment, updatedAt: new Date() })
     .where(eq(athletes.id, athlete.id));
 
+  revalidatePath("/", "layout");
+}
+
+/** Save the optional strength questions from the Adjustments page. */
+export async function saveStrengthBasicsAction(raw: unknown) {
+  const athlete = await getAthlete();
+  if (!athlete) redirect("/onboarding");
+
+  await saveStrengthBasics(athlete.id, raw);
   revalidatePath("/", "layout");
 }
