@@ -38,6 +38,8 @@ export interface Athlete {
   bodyweight?: number;
   /** Lifting background, if the athlete shared it */
   experience?: TrainingExperience;
+  /** Movement IDs the athlete opted out of; Personalisation never assigns these. */
+  optedOutMovements?: ReadonlySet<string>;
 }
 
 /**

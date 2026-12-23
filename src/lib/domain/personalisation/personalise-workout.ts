@@ -14,7 +14,7 @@ import {
 
 export type PersonalisationContext = Pick<
   Athlete,
-  "sex" | "equipment" | "impediments"
+  "sex" | "equipment" | "impediments" | "optedOutMovements"
 > & {
   /** One Rep Max data; without it percentage loads fall back to the Rx Pair. */
   strength?: StrengthProfile;
@@ -118,6 +118,7 @@ export function personaliseWorkout(
       movement,
       constraints,
       context.equipment,
+      context.optedOutMovements,
     );
     if (!result.replacement) {
       unresolved.push({

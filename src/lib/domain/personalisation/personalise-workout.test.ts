@@ -430,4 +430,18 @@ describe("personaliseWorkout: percentage loads", () => {
     // 90% would be 270, but the mild knee cap holds it to 80% of 300.
     expect(result.workout.movements[0].load).toBe(240);
   });
+
+  it("substitutes a movement the athlete opted out of and says only that", () => {
+    const result = personaliseWorkout(workoutWith("burpee"), {
+      sex: Sex.Male,
+      equipment: EQUIPMENT_PRESETS.fullGym,
+      impediments: [],
+      optedOutMovements: new Set(["burpee"]),
+    });
+
+    expect(result.workout.movements[0].movementId).not.toBe("burpee");
+    expect(result.changes).toHaveLength(1);
+    expect(result.changes[0].originalMovementId).toBe("burpee");
+    expect(result.changes[0].explanations).toContain("Opted out");
+  });
 });

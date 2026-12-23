@@ -340,3 +340,8 @@ export type SaveSessionInput = z.infer<typeof saveSessionSchema>;
 export type GymInput = z.infer<typeof gymInputSchema>;
 export type MembershipGrantInput = z.infer<typeof membershipGrantSchema>;
 export type GymClassInput = z.infer<typeof gymClassInputSchema>;
+
+export const movementOptOutSchema = z.object({
+  movementId: z.string().min(1),
+  optedOut: z.boolean(),
+});

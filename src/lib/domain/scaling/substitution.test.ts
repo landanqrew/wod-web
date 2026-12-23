@@ -179,3 +179,35 @@ describe("scaleWorkoutMovements", () => {
     expect(results[2].replacement?.id).toBe("run");
   });
 });
+
+describe("findSubstitution with Movement Opt-Outs", () => {
+  it("substitutes a movement the athlete opted out of", () => {
+    const result = findSubstitution(
+      getMovementOrThrow("back_squat"),
+      null,
+      EQUIPMENT_PRESETS.fullGym,
+      new Set(["back_squat"]),
+    );
+    expect(result.replacement?.id).toBe("air_squat");
+    expect(result.originalReasons).toEqual(["Opted out"]);
+  });
+
+  it("skips opted-out movements in the substitution chain", () => {
+    const result = findSubstitution(
+      getMovementOrThrow("back_squat"),
+      null,
+      EQUIPMENT_PRESETS.fullGym,
+      new Set(["back_squat", "air_squat"]),
+    );
+    expect(result.replacement?.id).toBe("goblet_squat");
+  });
+
+  it("never falls back to an opted-out movement in the broad search", () => {
+    const back = getMovementOrThrow("back_squat");
+    const optedOut = new Set(["back_squat", ...back.substitutions]);
+    const result = findSubstitution(back, null, EQUIPMENT_PRESETS.fullGym, optedOut);
+    expect(result.replacement).not.toBeNull();
+    expect(optedOut.has(result.replacement!.id)).toBe(false);
+  });
+});
+

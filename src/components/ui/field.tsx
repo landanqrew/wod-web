@@ -124,18 +124,24 @@ export function Toggle({
   checked,
   onChange,
   label,
+  hideLabel,
+  disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
+  /** Keep the label for screen readers only, e.g. inside a labelled table column. */
+  hideLabel?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex cursor-pointer items-center gap-2.5"
+      className="flex cursor-pointer items-center gap-2.5 disabled:cursor-wait disabled:opacity-60"
     >
       <span
         className={cn(
@@ -150,7 +156,7 @@ export function Toggle({
           )}
         />
       </span>
-      <span className="text-sm">{label}</span>
+      <span className={hideLabel ? "sr-only" : "text-sm"}>{label}</span>
     </button>
   );
 }

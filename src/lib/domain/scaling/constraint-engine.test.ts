@@ -374,3 +374,28 @@ describe("scoped load caps", () => {
     expect(checkMovement(getMovementOrThrow("back_squat"), constraints, gym).maxLoadPercent).toBe(70);
   });
 });
+
+describe("Movement Opt-Outs", () => {
+  it("rejects an opted-out movement even with no Impediments", () => {
+    const check = checkMovement(
+      getMovementOrThrow("burpee"),
+      null,
+      EQUIPMENT_PRESETS.fullGym,
+      new Set(["burpee"]),
+    );
+    expect(check.allowed).toBe(false);
+    expect(check.reasons).toEqual(["Opted out"]);
+  });
+
+  it("leaves other movements alone", () => {
+    const allowed = filterAllowedMovements(
+      getAllMovements(),
+      null,
+      EQUIPMENT_PRESETS.fullGym,
+      new Set(["burpee", "run"]),
+    ).map(({ id }) => id);
+    expect(allowed).not.toContain("burpee");
+    expect(allowed).not.toContain("run");
+    expect(allowed).toContain("air_squat");
+  });
+});

@@ -16,6 +16,7 @@ export default async function GeneratePage() {
     getAllMovements(),
     constraints,
     athlete.equipment,
+    athlete.optedOutMovements,
   ).map(({ id }) => id);
 
   const constraintNote = constraints
@@ -54,6 +55,7 @@ export default async function GeneratePage() {
       defaultDuration={athlete.preferredDuration ?? 60}
       athleteSex={athlete.sex}
       allowedMovementIds={allowedMovementIds}
+      optedOutCount={athlete.optedOutMovements?.size ?? 0}
     />
   );
 }

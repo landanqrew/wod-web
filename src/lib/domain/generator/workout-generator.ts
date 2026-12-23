@@ -25,6 +25,7 @@ export function generateWorkout(
       getAllMovements(),
       mergeConstraints(athlete.impediments),
       athlete.equipment,
+      athlete.optedOutMovements,
     ).map(({ id }) => id),
   );
   const excludedMovements = new Set(options.excludeMovements ?? []);

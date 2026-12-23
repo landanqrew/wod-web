@@ -8,13 +8,34 @@ import { Pill } from "@/components/ui/pill";
 import type { Movement } from "@/lib/domain/models/movement";
 import { Modality } from "@/lib/domain/models/body";
 import { EM_DASH, titleCase } from "@/lib/format";
+import { MovementOptOutToggle } from "@/components/movement-opt-out-toggle";
 
-export function MovementsClient({ movements }: { movements: Movement[] }) {
+type Inclusion = "all" | "included" | "opted_out";
+
+export function MovementsClient({
+  movements,
+  optedOutIds,
+}: {
+  movements: Movement[];
+  optedOutIds: string[];
+}) {
   const [query, setQuery] = React.useState("");
   const [modality, setModality] = React.useState<string>("all");
+  const [inclusion, setInclusion] = React.useState<Inclusion>("all");
+  const [optedOut, setOptedOut] = React.useState(() => new Set(optedOutIds));
+
+  const setMovementOptedOut = (movementId: string, value: boolean) =>
+    setOptedOut((current) => {
+      const next = new Set(current);
+      if (value) next.add(movementId);
+      else next.delete(movementId);
+      return next;
+    });
 
   const filtered = movements.filter((m) => {
     if (modality !== "all" && m.modality !== modality) return false;
+    if (inclusion === "included" && optedOut.has(m.id)) return false;
+    if (inclusion === "opted_out" && !optedOut.has(m.id)) return false;
     if (!query.trim()) return true;
     const q = query.toLowerCase();
     return (
@@ -28,7 +49,16 @@ export function MovementsClient({ movements }: { movements: Movement[] }) {
 
   return (
     <>
-      <PageHeader title="Movements" subtitle={`${filtered.length} of ${movements.length}`} />
+      <PageHeader
+        title="Movements"
+        subtitle={`${filtered.length} of ${movements.length}${
+          optedOut.size > 0 ? ` · ${optedOut.size} opted out` : ""
+        }`}
+      />
+      <p className="mb-3.5 max-w-2xl text-[13px] text-muted-fg">
+        Turn off a movement to opt out of it. Generated workouts won&apos;t include it, and
+        class workouts swap it for a substitute.
+      </p>
 
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <Input
@@ -45,6 +75,15 @@ export function MovementsClient({ movements }: { movements: Movement[] }) {
             ...Object.values(Modality).map((m) => ({ value: m, label: titleCase(m) })),
           ]}
         />
+        <Segmented
+          value={inclusion}
+          onChange={setInclusion}
+          options={[
+            { value: "all", label: "All" },
+            { value: "included", label: "In my workouts" },
+            { value: "opted_out", label: "Opted out" },
+          ]}
+        />
       </div>
 
       <Card className="overflow-hidden">
@@ -58,11 +97,12 @@ export function MovementsClient({ movements }: { movements: Movement[] }) {
                 <th className="table-head-cell">Equipment</th>
                 <th className="table-head-cell">Tier</th>
                 <th className="table-head-cell text-right">Rx load</th>
+                <th className="table-head-cell text-right">In my workouts</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((m) => (
-                <tr key={m.id} className="data-row">
+                <tr key={m.id} className={optedOut.has(m.id) ? "data-row opacity-60" : "data-row"}>
                   <td className="px-3 py-1.5">
                     <Link href={`/movements/${m.id}`} className="block font-medium">
                       {m.name}
@@ -84,6 +124,17 @@ export function MovementsClient({ movements }: { movements: Movement[] }) {
                     ) : (
                       <span className="text-subtle">{EM_DASH}</span>
                     )}
+                  </td>
+                  <td className="px-3 py-1.5">
+                    <span className="flex justify-end">
+                      <MovementOptOutToggle
+                        compact
+                        movementId={m.id}
+                        movementName={m.name}
+                        optedOut={optedOut.has(m.id)}
+                        onChange={(value) => setMovementOptedOut(m.id, value)}
+                      />
+                    </span>
                   </td>
                 </tr>
               ))}

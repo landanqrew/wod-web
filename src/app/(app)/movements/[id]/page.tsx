@@ -9,6 +9,7 @@ import { Card, PageHeader } from "@/components/ui/card";
 import { Pill } from "@/components/ui/pill";
 import { InsightCard } from "@/components/insight-card";
 import { LineChart } from "@/components/charts";
+import { MovementOptOutToggle } from "@/components/movement-opt-out-toggle";
 import { EM_DASH, formatPRValue, formatShortDate, titleCase } from "@/lib/format";
 
 export default async function MovementDetailPage({
@@ -39,6 +40,8 @@ export default async function MovementDetailPage({
     .sort((a, b) => a.at.localeCompare(b.at))
     .map((p) => ({ label: formatShortDate(p.at), value: p.value }));
 
+  const optedOut = athlete.optedOutMovements?.has(movement.id) ?? false;
+
   const movementPRs = prs.filter((p) => p.referenceId === movement.id);
 
   return (
@@ -55,8 +58,26 @@ export default async function MovementDetailPage({
         subtitle={movement.description ?? titleCase(movement.modality)}
       />
 
-      <div className="mb-3.5">
-        {check.allowed ? (
+      <Card className="mb-3.5 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+        <div>
+          <h3 className="text-[15px] font-bold">
+            {optedOut ? "You opted out of this movement" : "Included in your workouts"}
+          </h3>
+          <p className="text-xs text-subtle">
+            {optedOut
+              ? "Generated workouts leave it out, and class workouts swap it for a substitute."
+              : "Turn it off to keep it out of your workouts."}
+          </p>
+        </div>
+        <MovementOptOutToggle
+          movementId={movement.id}
+          movementName={movement.name}
+          optedOut={optedOut}
+        />
+      </Card>
+
+      <div className={check.allowed && optedOut ? undefined : "mb-3.5"}>
+        {check.allowed && optedOut ? null : check.allowed ? (
           check.warnings.length > 0 ? (
             <InsightCard
               tone="warn"

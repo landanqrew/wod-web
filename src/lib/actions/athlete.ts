@@ -12,6 +12,8 @@ import {
   removeImpedimentFor,
 } from "@/lib/training/profile";
 import { saveStrengthBasics } from "@/lib/training/strength";
+import { setMovementOptOut } from "@/lib/training/movement-opt-out";
+import { movementOptOutSchema } from "@/lib/validation";
 
 export async function completeOnboarding(raw: unknown) {
   const user = await getUser();
@@ -62,4 +64,16 @@ export async function saveStrengthBasicsAction(raw: unknown) {
 
   await saveStrengthBasics(athlete.id, raw);
   revalidatePath("/", "layout");
+}
+
+/** Opt the signed-in athlete out of, or back into, one movement. */
+export async function setMovementOptOutAction(raw: unknown) {
+  const athlete = await getAthlete();
+  if (!athlete) redirect("/onboarding");
+
+  const { movementId, optedOut } = movementOptOutSchema.parse(raw);
+  await setMovementOptOut(athlete.id, movementId, optedOut);
+  revalidatePath("/movements");
+  revalidatePath(`/movements/${movementId}`);
+  revalidatePath("/generate");
 }

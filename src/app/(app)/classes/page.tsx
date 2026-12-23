@@ -88,7 +88,7 @@ export default async function ClassesPage() {
         getAllMovements()
           .map((movement) => ({
             ...movement,
-            available: checkMovement(movement, constraints, floor).allowed,
+            available: checkMovement(movement, constraints, floor, athlete.optedOutMovements).allowed,
           }))
           .filter(({ id, available }) => available || assignedMovementIds.has(id))
           .map(({ id, name, loadType, available }) => ({
