@@ -287,7 +287,7 @@ export function GenerateClient({
 
           {constraintNote ? (
             <p className="rounded-lg border border-dashed border-warn/35 bg-warn/8 px-3 py-2.5 text-xs text-warn">
-              {constraintNote}. Movements that stress those areas are excluded automatically.
+              {constraintNote}. Movements that mainly work those areas are left out automatically.
             </p>
           ) : null}
 

@@ -293,3 +293,84 @@ describe("filterAllowedMovements", () => {
     expect(constrained.length).toBeGreaterThan(0); // should still have some options
   });
 });
+
+describe("scoped load caps", () => {
+  function injury(
+    severity: ImpedimentSeverity,
+    muscles: Muscle[],
+    joints: Joint[] = [],
+  ): Impediment {
+    return {
+      id: `inj-${severity}`,
+      category: ImpedimentCategory.AcuteInjury,
+      severity,
+      affectedMuscles: muscles,
+      affectedJoints: joints,
+      description: "test injury",
+      startDate: "2026-12-01",
+      constraints: buildInjuryConstraints({ muscles, joints }, severity),
+    };
+  }
+
+  function pregnancy(trimester: 1 | 2 | 3): Impediment {
+    return {
+      id: `preg-${trimester}`,
+      category: ImpedimentCategory.Pregnancy,
+      severity: ImpedimentSeverity.Moderate,
+      affectedMuscles: [Muscle.Core],
+      affectedJoints: [],
+      description: "pregnancy",
+      startDate: "2026-12-01",
+      trimester,
+      constraints: buildPregnancyConstraints(trimester),
+    };
+  }
+
+  const gym = EQUIPMENT_PRESETS.fullGym;
+
+  it("leaves movements that don't involve the injured area uncapped", () => {
+    const constraints = mergeConstraints([injury(ImpedimentSeverity.Moderate, [Muscle.Biceps])]);
+    const result = checkMovement(getMovementOrThrow("back_squat"), constraints, gym);
+    expect(result.allowed).toBe(true);
+    expect(result.maxLoadPercent).toBeUndefined();
+    expect(result.warnings.join(" ")).not.toMatch(/Load capped/);
+  });
+
+  it("caps movements that secondarily train the injured Muscle", () => {
+    const constraints = mergeConstraints([injury(ImpedimentSeverity.Moderate, [Muscle.Biceps])]);
+    const result = checkMovement(getMovementOrThrow("barbell_row"), constraints, gym);
+    expect(result.allowed).toBe(true);
+    expect(result.maxLoadPercent).toBe(50);
+  });
+
+  it("caps movements that load the injured joint", () => {
+    const constraints = mergeConstraints([injury(ImpedimentSeverity.Mild, [], [Joint.Knees])]);
+    expect(checkMovement(getMovementOrThrow("back_squat"), constraints, gym).maxLoadPercent).toBe(80);
+    expect(checkMovement(getMovementOrThrow("strict_press"), constraints, gym).maxLoadPercent).toBeUndefined();
+  });
+
+  it("restricts weighted loading only around a severe injury", () => {
+    const constraints = mergeConstraints([injury(ImpedimentSeverity.Severe, [Muscle.Biceps])]);
+    expect(checkMovement(getMovementOrThrow("dumbbell_row"), constraints, gym).allowed).toBe(false);
+    expect(checkMovement(getMovementOrThrow("deadlift"), constraints, gym).maxLoadPercent).toBeUndefined();
+  });
+
+  it("keeps pregnancy load caps whole-body", () => {
+    const constraints = mergeConstraints([pregnancy(2)]);
+    expect(checkMovement(getMovementOrThrow("deadlift"), constraints, gym).maxLoadPercent).toBe(70);
+  });
+
+  it("applies an injury cap whole-body when no area is recorded", () => {
+    const constraints = mergeConstraints([injury(ImpedimentSeverity.Mild, [])]);
+    expect(checkMovement(getMovementOrThrow("deadlift"), constraints, gym).maxLoadPercent).toBe(80);
+  });
+
+  it("uses the lowest cap that applies to the movement", () => {
+    const constraints = mergeConstraints([
+      pregnancy(2),
+      injury(ImpedimentSeverity.Moderate, [Muscle.Biceps]),
+    ]);
+    expect(checkMovement(getMovementOrThrow("barbell_row"), constraints, gym).maxLoadPercent).toBe(50);
+    expect(checkMovement(getMovementOrThrow("back_squat"), constraints, gym).maxLoadPercent).toBe(70);
+  });
+});

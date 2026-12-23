@@ -24,6 +24,15 @@ export default async function GeneratePage() {
         constraints.maxLoadPercent !== undefined
           ? `loads capped at ${constraints.maxLoadPercent}%`
           : null,
+        ...(constraints.scopedLoadCaps ?? []).map((cap) => {
+          const area = [...cap.muscles, ...cap.joints]
+            .map(titleCase)
+            .join(", ")
+            .toLowerCase();
+          return cap.maxLoadPercent === 0
+            ? `no weighted work involving ${area}`
+            : `loads capped at ${cap.maxLoadPercent}% on movements involving ${area}`;
+        }),
         constraints.avoidMuscles.length || constraints.avoidJoints.length
           ? `avoiding ${[
               ...constraints.avoidMuscles,

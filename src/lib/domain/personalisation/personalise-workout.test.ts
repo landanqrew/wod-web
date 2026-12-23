@@ -280,8 +280,8 @@ describe("personaliseWorkout", () => {
 
   it("scales a permitted load and explains the change", () => {
     const constraints = buildInjuryConstraints(
-      { muscles: [], joints: [Joint.Neck] },
-      ImpedimentSeverity.Moderate,
+      { muscles: [], joints: [Joint.Knees] },
+      ImpedimentSeverity.Mild,
     );
 
     const workout = workoutWith("back_squat");
@@ -291,12 +291,12 @@ describe("personaliseWorkout", () => {
       equipment: EQUIPMENT_PRESETS.fullGym,
       impediments: [
         {
-          id: "neck-injury",
+          id: "knee-injury",
           category: ImpedimentCategory.AcuteInjury,
-          severity: ImpedimentSeverity.Moderate,
+          severity: ImpedimentSeverity.Mild,
           affectedMuscles: [],
-          affectedJoints: [Joint.Neck],
-          description: "Neck injury",
+          affectedJoints: [Joint.Knees],
+          description: "Knee strain",
           startDate: "2026-08-17",
           constraints,
         },
@@ -304,10 +304,10 @@ describe("personaliseWorkout", () => {
     });
 
     expect(result.workout.movements[0].movementId).toBe("back_squat");
-    expect(result.workout.movements[0].load).toBe(113);
+    expect(result.workout.movements[0].load).toBe(180);
     expect(result.changes).toHaveLength(1);
     expect(result.changes[0].explanations.join(" ")).toContain(
-      "Load capped at 50%",
+      "Load capped at 80%",
     );
     expect(result.changes[0].explanations.join(" ")).toContain("Rx Pair");
   });

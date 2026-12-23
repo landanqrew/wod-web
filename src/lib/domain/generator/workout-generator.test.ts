@@ -184,7 +184,8 @@ describe("generateWorkout", () => {
         id: "wod_123_",
         name: "AMRAP: Dumbbell Press, Push-Up",
         movements: [
-          { movementId: "dumbbell_press", reps: 10, load: 25 },
+          // The knee cap doesn't reach a press, which doesn't load the knees.
+          { movementId: "dumbbell_press", reps: 10, load: 50 },
           { movementId: "push_up", reps: 15, load: undefined },
         ],
       });
