@@ -1,3 +1,4 @@
+import { heaviestPerMovement } from "./movement-results";
 import type {
   WorkoutResult,
   PersonalRecord,
@@ -173,7 +174,7 @@ export class PRTracker {
   private checkMovementPRs(result: WorkoutResult): PersonalRecord[] {
     const prs: PersonalRecord[] = [];
 
-    for (const mr of result.movementResults) {
+    for (const mr of heaviestPerMovement(result)) {
       if (mr.load !== undefined && mr.load > 0) {
         const existing = this.getCurrentPR(
           result.athleteId,

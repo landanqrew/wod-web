@@ -8,7 +8,7 @@ import { Pill } from "@/components/ui/pill";
 import { WorkoutCard } from "@/components/workout-card";
 import { DeleteResultButton } from "./delete-result-button";
 import { getMovement } from "@/lib/domain/movements/library";
-import { EM_DASH, formatDate, formatPRValue, formatScore, TIER_LABELS } from "@/lib/format";
+import { EM_DASH, formatDate, formatMovementAmount, formatPRValue, formatScore, TIER_LABELS } from "@/lib/format";
 
 export default async function ResultDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -105,7 +105,8 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
                 <thead>
                   <tr className="border-b border-border">
                     <th className="table-head-cell">Movement</th>
-                    <th className="table-head-cell text-right">Reps</th>
+                    <th className="table-head-cell text-right">Sets</th>
+                    <th className="table-head-cell text-right">Per set</th>
                     <th className="table-head-cell text-right">Load</th>
                   </tr>
                 </thead>
@@ -114,7 +115,10 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
                     <tr key={`${m.movementId}_${i}`} className="border-b border-border last:border-b-0">
                       <td className="px-3 py-1.5">{getMovement(m.movementId)?.name ?? m.movementId}</td>
                       <td className="px-3 py-1.5 text-right font-mono text-[13px]">
-                        {m.reps ?? <span className="text-subtle">{EM_DASH}</span>}
+                        {m.sets ?? <span className="text-subtle">{EM_DASH}</span>}
+                      </td>
+                      <td className="px-3 py-1.5 text-right font-mono text-[13px] whitespace-nowrap">
+                        {formatMovementAmount(m)}
                       </td>
                       <td className="px-3 py-1.5 text-right font-mono text-[13px]">
                         {m.load ? `${m.load} lb` : <span className="text-subtle">{EM_DASH}</span>}

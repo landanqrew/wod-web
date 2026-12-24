@@ -91,13 +91,13 @@ export class BiasDetector {
       }
 
       // Count movements, modalities, and Movement Patterns
-      for (const mr of result.movementResults) {
+      for (const movementId of new Set(result.movementResults.map((mr) => mr.movementId))) {
         movementCounts.set(
-          mr.movementId,
-          (movementCounts.get(mr.movementId) ?? 0) + 1
+          movementId,
+          (movementCounts.get(movementId) ?? 0) + 1
         );
 
-        const movement = getMovement(mr.movementId);
+        const movement = getMovement(movementId);
         if (movement) {
           modalityCounts.set(
             movement.modality,

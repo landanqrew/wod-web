@@ -1,6 +1,7 @@
 import "server-only";
 import { getPRs, getResults, getWorkoutsForResults } from "./training";
 import { VolumeTracker } from "@/lib/domain/tracking/volume-tracker";
+import { resultVolume } from "@/lib/domain/tracking/movement-results";
 import { BiasDetector } from "@/lib/domain/tracking/bias-detector";
 import { FatigueTracker } from "@/lib/domain/tracking/fatigue-tracker";
 import type { Workout } from "@/lib/domain/models/workout";
@@ -55,7 +56,7 @@ export function weeklyVolume(
     const volume = inWeek.reduce(
       (sum, r) =>
         sum +
-        r.movementResults.reduce((s, m) => s + (m.load ?? 0) * (m.reps ?? (m.load ? 1 : 0)), 0),
+        resultVolume(r),
       0
     );
 
@@ -81,7 +82,7 @@ export function acwr(results: WorkoutResult[]): number | null {
       .reduce(
         (sum, r) =>
           sum +
-          r.movementResults.reduce((s, m) => s + (m.load ?? 0) * (m.reps ?? (m.load ? 1 : 0)), 0),
+          resultVolume(r),
         0
       );
 

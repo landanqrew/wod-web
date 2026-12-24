@@ -3,7 +3,9 @@
 import * as React from "react";
 import { Card, PageHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/field";
+import { LogPastWorkoutButton } from "@/components/log-past-workout";
 import { ResultsTable } from "@/components/results-table";
+import { resultVolume } from "@/lib/domain/tracking/movement-results";
 import { WorkoutFormat } from "@/lib/domain/models/workout";
 import type { Workout } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
@@ -65,7 +67,7 @@ export function HistoryClient({
 
   const volume = filtered.reduce(
     (sum, r) =>
-      sum + r.movementResults.reduce((s, m) => s + (m.load ?? 0) * (m.reps ?? (m.load ? 1 : 0)), 0),
+      sum + resultVolume(r),
     0
   );
 
@@ -79,6 +81,7 @@ export function HistoryClient({
             <span className="font-mono">{formatNumber(volume)} lb</span> moved
           </>
         }
+        action={<LogPastWorkoutButton />}
       />
 
       <div className="mb-3.5 flex flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-[auto_auto_1fr]">

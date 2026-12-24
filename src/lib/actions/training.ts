@@ -1,12 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { trainingSessions, workoutResults } from "@/lib/db/schema";
+import { trainingSessions } from "@/lib/db/schema";
 import { requireAthlete } from "@/lib/data/athlete";
 import { hydrateWorkout } from "@/lib/data/training";
-import { logAssignedWorkoutResultForAthlete, logResultForAthlete, upsertWorkout } from "@/lib/training/log";
+import {
+  deleteResultForAthlete,
+  logAssignedWorkoutResultForAthlete,
+  logPastWorkoutForAthlete,
+  logResultForAthlete,
+  upsertWorkout,
+} from "@/lib/training/log";
 import { newId } from "@/lib/ids";
 import { getStrengthProfile } from "@/lib/training/strength";
 import { generateOptionsSchema, saveSessionSchema, workoutSchema } from "@/lib/validation";
@@ -104,6 +109,16 @@ export async function logResultAction(raw: unknown): Promise<{
   return logged;
 }
 
+export async function logPastWorkoutAction(raw: unknown): Promise<{
+  result: WorkoutResult;
+  prs: PersonalRecord[];
+}> {
+  const athlete = await requireAthlete();
+  const logged = await logPastWorkoutForAthlete(athlete.id, raw);
+  revalidatePath("/", "layout");
+  return logged;
+}
+
 export async function logAssignedWorkoutResultAction(
   classSessionId: string,
   raw: unknown
@@ -116,6 +131,6 @@ export async function logAssignedWorkoutResultAction(
 
 export async function deleteResultAction(resultId: string) {
   const athlete = await requireAthlete();
-  await db.delete(workoutResults).where(and(eq(workoutResults.id, resultId), eq(workoutResults.athleteId, athlete.id)));
+  await deleteResultForAthlete(athlete.id, resultId);
   revalidatePath("/", "layout");
 }

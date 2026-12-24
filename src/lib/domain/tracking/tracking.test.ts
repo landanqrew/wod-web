@@ -215,6 +215,20 @@ describe("VolumeTracker", () => {
     expect(squat!.maxLoad).toBe(225);
   });
 
+  it("counts every set and every line of a movement", () => {
+    const summary = new VolumeTracker([
+      makeResult({
+        movementResults: [
+          { movementId: "back_squat", sets: 3, reps: 5, load: 100, rx: true },
+          { movementId: "back_squat", sets: 2, reps: 3, load: 200, rx: true },
+        ],
+      }),
+    ]).summarize("2026-02-01T00:00:00Z", "2026-02-28T00:00:00Z");
+
+    expect(summary.totalVolumeLbs).toBe(3 * 5 * 100 + 2 * 3 * 200);
+    expect(summary.movementBreakdown[0]).toMatchObject({ totalSets: 5, totalReps: 21, maxLoad: 200 });
+  });
+
   it("returns empty summary when no results in range", () => {
     const summary = volumeTracker.summarize("2026-01-01T00:00:00Z", "2026-01-31T00:00:00Z");
     expect(summary.totalWorkouts).toBe(0);

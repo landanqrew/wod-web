@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { heaviestPerMovement } from "@/lib/domain/tracking/movement-results";
 import { requireAthlete } from "@/lib/data/athlete";
 import { getPRs, getResults } from "@/lib/data/training";
 import { getMovement } from "@/lib/domain/movements/library";
@@ -33,7 +34,7 @@ export default async function MovementDetailPage({
   // Load progression: heaviest load recorded for this movement per session.
   const points = results
     .flatMap((r) =>
-      r.movementResults
+      heaviestPerMovement(r)
         .filter((m) => m.movementId === movement.id && m.load)
         .map((m) => ({ at: r.performedAt, value: m.load! }))
     )

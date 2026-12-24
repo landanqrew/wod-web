@@ -1,0 +1,133 @@
+import { formatSeconds, parseClock } from "@/lib/format";
+import { Modality } from "../models/body";
+import { LoadType, type Movement } from "../models/movement";
+import { WorkoutFormat, type MovementPrescription, type Workout } from "../models/workout";
+import type { MovementResult } from "../models/workout-result";
+import { getMovement } from "../movements/library";
+
+export const MAX_MOVEMENT_LINES = 20;
+
+export type Measure = "reps" | "calories" | "distance" | "duration";
+
+/** One editable row of a log form. Quantities stay as typed until saved. */
+export interface MovementLine {
+  key: string;
+  movementId: string;
+  sets: string;
+  measure: Measure;
+  amount: string;
+  load: string;
+  takesLoad: boolean;
+}
+
+let keyCount = 0;
+const nextKey = () => `line_${++keyCount}`;
+
+/** How a movement can be counted, its usual measure first. */
+export function measuresFor(movement: Movement | undefined): Measure[] {
+  switch (movement?.loadType) {
+    case LoadType.Calories:
+      return ["calories", "distance", "duration"];
+    case LoadType.Distance:
+      return movement.modality === Modality.Monostructural
+        ? ["distance", "calories", "duration"]
+        : ["distance", "duration"];
+    case LoadType.Duration:
+      return ["duration"];
+    default:
+      return ["reps"];
+  }
+}
+
+export function createMovementLine(
+  movementId: string,
+  prescription: Omit<MovementPrescription, "movementId" | "movement"> = {},
+  sets?: number,
+): MovementLine {
+  const movement = getMovement(movementId);
+  const measures = measuresFor(movement);
+  const measure = measures.find((option) => prescription[option]) ?? measures[0];
+  return {
+    key: nextKey(),
+    movementId,
+    sets: sets ? String(sets) : "",
+    measure,
+    amount: formatAmount(measure, prescription[measure]),
+    load: prescription.load ? String(prescription.load) : "",
+    takesLoad:
+      movement?.loadType === LoadType.Weighted ||
+      movement?.modality === Modality.Strongman ||
+      !!prescription.load,
+  };
+}
+
+/** Start a log from what was prescribed. */
+export function linesFromWorkout(workout: Workout): MovementLine[] {
+  const sets = workout.format === WorkoutFormat.Strength ? workout.rounds : undefined;
+  return workout.movements.map(({ movementId, movement: _movement, ...prescription }) =>
+    createMovementLine(movementId, prescription, sets),
+  );
+}
+
+/** Copy a line directly below itself, ready for a different weight or rep count. */
+export function duplicateLine(lines: MovementLine[], key: string): MovementLine[] {
+  return lines.flatMap((line) =>
+    line.key === key ? [line, { ...line, key: nextKey() }] : [line],
+  );
+}
+
+/** Sets a blank field stands for: every round of a workout done in rounds. */
+export function impliedSets(
+  format: WorkoutFormat,
+  { rounds, roundsCompleted }: { rounds?: number; roundsCompleted?: number },
+): number | undefined {
+  if (format === WorkoutFormat.RoundsForTime) return rounds || undefined;
+  if (format === WorkoutFormat.AMRAP) return roundsCompleted || undefined;
+  return undefined;
+}
+
+/** Throws with a message fit for the athlete when a field can't be read. */
+export function linesToResults(
+  lines: MovementLine[],
+  rx: boolean,
+  setsWhenBlank?: number,
+): MovementResult[] {
+  return lines.map((line) => {
+    const name = getMovement(line.movementId)?.name ?? line.movementId;
+    const sets = readNumber(line.sets, `${name}: check the sets`, true) ?? setsWhenBlank;
+    if (sets === 0) throw new LineError(`${name}: sets must be at least 1`);
+    return {
+      movementId: line.movementId,
+      sets,
+      [line.measure]: readAmount(line, name),
+      load: line.takesLoad ? readNumber(line.load, `${name}: check the weight`) : undefined,
+      rx,
+    };
+  });
+}
+
+export class LineError extends Error {}
+
+function readAmount({ measure, amount }: MovementLine, name: string): number | undefined {
+  if (measure !== "duration") {
+    return readNumber(amount, `${name}: check the ${measure}`, measure === "reps");
+  }
+  if (!amount.trim()) return undefined;
+  const seconds = parseClock(amount);
+  if (seconds === undefined || seconds < 0) throw new LineError(`${name}: enter time as m:ss`);
+  return seconds;
+}
+
+function readNumber(value: string, message: string, whole = false): number | undefined {
+  if (!value.trim()) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0 || (whole && !Number.isInteger(parsed))) {
+    throw new LineError(message);
+  }
+  return parsed;
+}
+
+function formatAmount(measure: Measure, value: number | undefined): string {
+  if (!value) return "";
+  return measure === "duration" ? formatSeconds(value) : String(value);
+}

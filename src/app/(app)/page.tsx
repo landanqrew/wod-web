@@ -5,6 +5,7 @@ import { acwr, loadTrainingSnapshot, recentPRs, weeklyVolume } from "@/lib/data/
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DotWeek, RingGauge, Sparkline } from "@/components/charts";
+import { LogPastWorkoutButton } from "@/components/log-past-workout";
 import { ResultsTable } from "@/components/results-table";
 import { PRList } from "@/components/pr-list";
 import { InsightCard, toneFor } from "@/components/insight-card";
@@ -170,6 +171,7 @@ export default async function DashboardPage() {
               <Link href="/benchmarks">
                 <Button size="sm">Pick a benchmark</Button>
               </Link>
+              <LogPastWorkoutButton />
             </div>
           </Card>
 
