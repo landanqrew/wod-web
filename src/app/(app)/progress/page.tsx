@@ -103,10 +103,10 @@ export default async function ProgressPage() {
                   <thead>
                     <tr className="border-b border-border">
                       <th className="table-head-cell">Movement</th>
-                      <th className="table-head-cell text-right">Sets</th>
+                      <th className="table-head-cell text-right max-md:hidden">Sets</th>
                       <th className="table-head-cell text-right">Reps</th>
                       <th className="table-head-cell text-right">Max load</th>
-                      <th className="table-head-cell text-right">Avg load</th>
+                      <th className="table-head-cell text-right max-md:hidden">Avg load</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -117,7 +117,7 @@ export default async function ProgressPage() {
                             {getMovement(m.movementId)?.name ?? m.movementId}
                           </Link>
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono text-[13px]">
+                        <td className="px-3 py-1.5 text-right font-mono text-[13px] max-md:hidden">
                           {m.totalSets}
                         </td>
                         <td className="px-3 py-1.5 text-right font-mono text-[13px]">
@@ -126,7 +126,7 @@ export default async function ProgressPage() {
                         <td className="px-3 py-1.5 text-right font-mono text-[13px]">
                           {m.maxLoad || "—"}
                         </td>
-                        <td className="px-3 py-1.5 text-right font-mono text-[13px] text-muted-fg">
+                        <td className="px-3 py-1.5 text-right font-mono text-[13px] text-muted-fg max-md:hidden">
                           {m.averageLoad ?? "—"}
                         </td>
                       </tr>

@@ -4,8 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Dices, Layers, Pencil, RefreshCw, Save, Zap } from "lucide-react";
+import { CalendarPlus, Check, Dices, Ellipsis, Layers, Pencil, RefreshCw, Save, Zap } from "lucide-react";
 import { Card, PageHeader } from "@/components/ui/card";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { ChipToggle, FieldRow, Input, Label, Select } from "@/components/ui/field";
 import { Pill } from "@/components/ui/pill";
@@ -64,6 +65,11 @@ export function GenerateClient({
   const [logging, setLogging] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
+  // Phones only: once there's a workout, the settings fold away behind it.
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const closeMore = React.useCallback(() => setMoreOpen(false), []);
+  const topRef = React.useRef<HTMLDivElement>(null);
   const allowedMovements = React.useMemo(() => {
     const allowed = new Set(allowedMovementIds);
     return getAllMovements()
@@ -84,6 +90,10 @@ export function GenerateClient({
     setSession(null);
     setSaved(false);
     setEditing(false);
+    setSettingsOpen(false);
+    if (window.matchMedia("(width < 48rem)").matches) {
+      topRef.current?.closest("main")?.scrollTo({ top: 0 });
+    }
   }
 
   function editActive(update: (workout: Workout) => Workout) {
@@ -166,6 +176,7 @@ export function GenerateClient({
     try {
       const result = await buildSessionAction(stripped(active));
       setSession(result.session);
+      toast.success("Full session added below the workout");
     } catch {
       toast.error("Could not build the session");
     } finally {
@@ -204,11 +215,41 @@ export function GenerateClient({
     <>
       <PageHeader
         title="Generate"
-        subtitle="Constraint-aware programming — equipment and impediments are applied before a single movement is picked."
+        subtitle={
+          <span className={cn(base && "max-md:hidden")}>
+            Constraint-aware programming — equipment and impediments are applied before a single
+            movement is picked.
+          </span>
+        }
       />
 
-      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[380px_1fr] xl:items-start">
-        <Card className="flex flex-col gap-4 p-5">
+      <div
+        ref={topRef}
+        className={cn(
+          "grid grid-cols-1 gap-3.5 xl:grid-cols-[380px_1fr] xl:items-start",
+          active && "max-md:pb-16"
+        )}
+      >
+        {base ? (
+          <Card className="flex items-center gap-3 py-2.5 pr-2 pl-5 md:hidden">
+            <div className="min-w-0 flex-1">
+              <b className="block truncate text-[15px]">{settingsSummary(base)}</b>
+              {constraintNote ? (
+                <p className="mt-0.5 text-xs text-warn">{constraintNote}</p>
+              ) : null}
+            </div>
+            <Button
+              size="sm"
+              variant="quiet"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((open) => !open)}
+            >
+              {settingsOpen ? "Close" : "Change"}
+            </Button>
+          </Card>
+        ) : null}
+
+        <Card className={cn("flex flex-col gap-4 p-5", base && !settingsOpen && "max-md:hidden")}>
           <div className="flex flex-col gap-2">
             <Label>Format</Label>
             <div className="flex flex-wrap gap-1.5">
@@ -342,7 +383,7 @@ export function GenerateClient({
                             key={t}
                             onClick={() => setTier(t)}
                             className={cn(
-                              "cursor-pointer rounded-full px-3 py-1 text-[12px] transition",
+                              "cursor-pointer rounded-full px-3 py-1 text-[12px] transition max-md:py-2 max-md:text-[13px]",
                               tier === t
                                 ? "bg-primary font-semibold text-on-primary"
                                 : "text-muted-fg hover:bg-muted hover:text-ink"
@@ -421,20 +462,30 @@ export function GenerateClient({
                     <Button size="sm" onClick={generate} disabled={pending}>
                       <RefreshCw size={14} /> Regenerate
                     </Button>
-                    <Button size="sm" onClick={showTiers} disabled={pending || !!tiers}>
+                    <Button
+                      size="sm"
+                      onClick={showTiers}
+                      disabled={pending || !!tiers}
+                      className="max-md:hidden"
+                    >
                       <Layers size={14} /> Scaled versions
                     </Button>
-                    <Button size="sm" onClick={buildFullSession} disabled={pending || !!session}>
+                    <Button
+                      size="sm"
+                      onClick={buildFullSession}
+                      disabled={pending || !!session}
+                      className="max-md:hidden"
+                    >
                       Build full session
                     </Button>
-                    <Button size="sm" onClick={save} disabled={pending}>
+                    <Button size="sm" onClick={save} disabled={pending} className="max-md:hidden">
                       <Save size={14} /> Save
                     </Button>
                     <Button
                       size="sm"
                       variant="primary"
                       onClick={() => setLogging(true)}
-                      className="ml-auto"
+                      className="ml-auto max-md:hidden"
                     >
                       Log result
                     </Button>
@@ -449,6 +500,31 @@ export function GenerateClient({
       </div>
 
       {active ? (
+        <>
+          {/* Sits directly on top of the shell's 60px tab bar and its 1px border. */}
+          <div className="fixed inset-x-0 bottom-[calc(61px+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t border-border bg-card px-5 py-2.5 md:hidden">
+            <Button aria-label="More actions" onClick={() => setMoreOpen(true)} className="w-11 px-0">
+              <Ellipsis size={18} />
+            </Button>
+            <Button variant="primary" onClick={() => setLogging(true)} className="flex-1">
+              Log result
+            </Button>
+          </div>
+          <BottomSheet open={moreOpen} onClose={closeMore} label="More actions">
+            <SheetAction onClick={showTiers} disabled={pending || !!tiers}>
+              <Layers size={18} /> Scaled versions
+            </SheetAction>
+            <SheetAction onClick={buildFullSession} disabled={pending || !!session}>
+              <CalendarPlus size={18} /> Build full session
+            </SheetAction>
+            <SheetAction onClick={save} disabled={pending}>
+              <Save size={18} /> Save
+            </SheetAction>
+          </BottomSheet>
+        </>
+      ) : null}
+
+      {active ? (
         <LogResultPane
           open={logging}
           onClose={() => setLogging(false)}
@@ -458,6 +534,16 @@ export function GenerateClient({
         />
       ) : null}
     </>
+  );
+}
+
+function SheetAction(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-[15px] disabled:opacity-50"
+      {...props}
+    />
   );
 }
 
@@ -532,6 +618,17 @@ function quantityLabel(loadType: LoadType): string {
     default:
       return "Reps";
   }
+}
+
+function settingsSummary(workout: Workout): string {
+  const minutes = workout.timeCap ?? workout.emomMinutes;
+  return [
+    workout.isBenchmark ? workout.name : formatLabel(workout.format),
+    minutes ? `${minutes} min` : null,
+    `${workout.movements.length} movement${workout.movements.length === 1 ? "" : "s"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function generatedWorkoutId(): string {

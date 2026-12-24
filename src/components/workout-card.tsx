@@ -31,8 +31,8 @@ export function WorkoutCard({
     <div className={cn("rounded-2xl border border-border bg-card shadow-soft", className)}>
       <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">
-          <h2 className="truncate text-lg font-extrabold tracking-tight">{workout.name}</h2>
-          <p className="mt-0.5 font-mono text-[11px] text-subtle">{workout.id}</p>
+          <h2 className="text-lg font-extrabold tracking-tight md:truncate">{workout.name}</h2>
+          <p className="mt-0.5 font-mono text-[11px] text-subtle max-md:hidden">{workout.id}</p>
         </div>
         {headerRight}
       </div>

@@ -7,6 +7,7 @@ import { LogOut, Menu, Zap } from "lucide-react";
 import { GROUP_TRAINING_PAGES, MOBILE_TABS, NAV_ITEMS, isActive, navItem } from "./nav";
 import { NavGlyph, LogoMark } from "./icons";
 import { CommandPalette } from "./command-palette";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -152,7 +153,7 @@ export function AppShell({
               key={tab.label}
               href={tab.pages[0]}
               className={cn(
-                "flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px]",
+                "flex h-15 flex-1 flex-col items-center justify-center gap-1 text-[11px]",
                 on ? "text-primary" : "text-muted-fg"
               )}
             >
@@ -179,13 +180,6 @@ function MobileMenu({
 }) {
   const [open, setOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
   return (
     <div className="md:hidden">
       <button
@@ -196,46 +190,36 @@ function MobileMenu({
       >
         <Menu size={20} />
       </button>
-      {open ? (
-        <div className="fixed inset-0 z-50 flex items-end" onClick={() => setOpen(false)}>
-          <div className="absolute inset-0 bg-black/60" />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu"
-            className="relative w-full rounded-t-2xl border-t border-border bg-card p-3 pb-[calc(env(safe-area-inset-bottom)+12px)] animate-in slide-in-from-bottom duration-200"
-          >
-            <div className="border-b border-border px-3 pt-1 pb-3">
-              <b className="block truncate text-[15px]">{athleteName}</b>
-              <span className="block truncate text-xs text-muted-fg">{athleteMeta}</span>
-            </div>
-            <p className="stat-key px-3 pt-4 pb-1">Group training</p>
-            {GROUP_TRAINING_PAGES.map((href) => {
-              const item = navItem(href);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-3 text-[15px]",
-                    isActive(pathname, href) ? "bg-primary/12 text-primary" : "text-ink"
-                  )}
-                >
-                  <NavGlyph icon={item.icon} />
-                  {item.label}
-                </Link>
-              );
-            })}
-            <button
-              onClick={onSignOut}
-              className="mt-2 flex w-full cursor-pointer items-center gap-3 border-t border-border px-3 pt-4 pb-3 text-[15px] text-muted-fg"
-            >
-              <LogOut size={18} />
-              Sign out
-            </button>
-          </div>
+      <BottomSheet open={open} onClose={() => setOpen(false)} label="Menu">
+        <div className="border-b border-border px-3 pt-1 pb-3">
+          <b className="block truncate text-[15px]">{athleteName}</b>
+          <span className="block truncate text-xs text-muted-fg">{athleteMeta}</span>
         </div>
-      ) : null}
+        <p className="stat-key px-3 pt-4 pb-1">Group training</p>
+        {GROUP_TRAINING_PAGES.map((href) => {
+          const item = navItem(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3 py-3 text-[15px]",
+                isActive(pathname, href) ? "bg-primary/12 text-primary" : "text-ink"
+              )}
+            >
+              <NavGlyph icon={item.icon} />
+              {item.label}
+            </Link>
+          );
+        })}
+        <button
+          onClick={onSignOut}
+          className="mt-2 flex w-full cursor-pointer items-center gap-3 border-t border-border px-3 pt-4 pb-3 text-[15px] text-muted-fg"
+        >
+          <LogOut size={18} />
+          Sign out
+        </button>
+      </BottomSheet>
     </div>
   );
 }

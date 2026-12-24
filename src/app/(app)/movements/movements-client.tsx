@@ -7,7 +7,8 @@ import { Input, Segmented } from "@/components/ui/field";
 import { Pill } from "@/components/ui/pill";
 import type { Movement } from "@/lib/domain/models/movement";
 import { Modality } from "@/lib/domain/models/body";
-import { EM_DASH, titleCase } from "@/lib/format";
+import { EM_DASH, TIER_LABELS, titleCase } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { MovementOptOutToggle } from "@/components/movement-opt-out-toggle";
 
 type Inclusion = "all" | "included" | "opted_out";
@@ -65,7 +66,7 @@ export function MovementsClient({
           placeholder="Search movements, Muscles, Patterns, equipment…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-9 max-w-xs rounded-full py-0"
+          className="h-9 max-w-xs rounded-full py-0 max-md:h-11 max-md:max-w-none"
         />
         <Segmented
           value={modality}
@@ -87,7 +88,43 @@ export function MovementsClient({
       </div>
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        <ul className="divide-y divide-border md:hidden">
+          <li className="flex justify-between px-4 py-2 text-xs text-muted-fg" aria-hidden>
+            <span>Rx load in lb, M / F</span>
+            <span>In my workouts</span>
+          </li>
+          {filtered.map((m) => (
+            <li key={m.id} className="flex items-center gap-3 pr-4">
+              <Link
+                href={`/movements/${m.id}`}
+                className={cn(
+                  "flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-4",
+                  optedOut.has(m.id) && "opacity-60"
+                )}
+              >
+                <span className="min-w-0 flex-1">
+                  <b className="block text-[15px] font-semibold">{m.name}</b>
+                  <span className="mt-0.5 block text-xs text-muted-fg">
+                    {[...m.movementPatterns.map(titleCase), TIER_LABELS[m.difficulty]].join(" · ")}
+                  </span>
+                </span>
+                {m.defaultLoadMale ? (
+                  <span className="shrink-0 font-mono text-[13px] text-muted-fg">
+                    {m.defaultLoadMale}/{m.defaultLoadFemale ?? EM_DASH}
+                  </span>
+                ) : null}
+              </Link>
+              <MovementOptOutToggle
+                compact
+                movementId={m.id}
+                movementName={m.name}
+                optedOut={optedOut.has(m.id)}
+                onChange={(value) => setMovementOptedOut(m.id, value)}
+              />
+            </li>
+          ))}
+        </ul>
+        <div className="overflow-x-auto max-md:hidden">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border">
