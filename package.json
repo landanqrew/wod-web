@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev --turbo",
     "build": "next build",
+    "build:vercel": "sh scripts/vercel-build.sh",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

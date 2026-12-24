@@ -35,6 +35,7 @@ walk the onboarding flow.
 | --- | --- |
 | `npm run dev` | Dev server (Turbopack) |
 | `npm run build` | Production build + type check |
+| `npm run build:vercel` | Vercel's build command: build, then migrate if it's a production deployment |
 | `npm run lint` | ESLint |
 | `npm test` | Vitest — domain suites plus DB integration tests (**needs Postgres up**) |
 | `npm run db:generate` | Generate a migration from `src/lib/db/schema.ts` |
@@ -62,11 +63,14 @@ for any host that isn't `localhost`.
 2. **Migrate.** Point `DATABASE_URL` at the hosted database locally and run `npm run db:migrate`,
    then `npm run db:seed:benchmarks` (the benchmarks page reads from the `workouts` table).
    Don't run plain `db:seed` here: it creates the demo account, whose password is public.
-   Run the migration again whenever `drizzle/` gains a migration.
+   After this first setup, production deployments apply new migrations themselves
+   (`scripts/vercel-build.sh`), after the build passes and before the new version goes live.
+   The old version keeps serving until then, so migrations must stay compatible with it.
+   Previews never migrate.
 3. **Environment.** Set `BETTER_AUTH_SECRET` for Production and Preview. Set `BETTER_AUTH_URL`
    to your production origin (e.g. `https://wod.vercel.app`) for **Production only**: preview
    deployments fall back to their own `VERCEL_URL`, so sign-in works there too.
-4. **Deploy.** Import the GitHub repo in Vercel (Next.js is detected; no `vercel.json` needed).
+4. **Deploy.** Import the GitHub repo in Vercel (Next.js is detected; `vercel.json` sets the build command).
    Everything that touches the database runs in server components, route handlers or server
    actions, so nothing needs a long-lived process.
 
