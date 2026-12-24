@@ -14,8 +14,8 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3.5 text-[13px]",
-  md: "h-9 px-4 text-sm",
+  sm: "h-8 px-3.5 text-[13px] max-md:h-10",
+  md: "h-9 px-4 text-sm max-md:h-11",
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -32,7 +32,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-medium transition",
+        "inline-flex shrink-0 cursor-pointer whitespace-nowrap items-center justify-center gap-2 rounded-full font-medium transition",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
         "disabled:cursor-not-allowed disabled:opacity-50",
         VARIANTS[variant],

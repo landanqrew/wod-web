@@ -42,7 +42,7 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
+    <div className="mb-4 flex items-end justify-between gap-4 max-md:flex-wrap max-md:gap-y-3">
       <div className="min-w-0">
         <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
         {subtitle ? <p className="mt-0.5 text-sm text-muted-fg">{subtitle}</p> : null}

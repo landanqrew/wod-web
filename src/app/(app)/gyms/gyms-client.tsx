@@ -208,7 +208,7 @@ export function GymsClient({
               ))}
             </div>
           ) : null}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={pending} onClick={save}>
               {pending ? "Saving…" : "Save Gym"}
             </Button>
@@ -255,7 +255,7 @@ export function GymsClient({
                   </span>
                 ))}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => setSelectedGymId(gym.id)}>
                   {gym.id === selectedGym?.id ? "Viewing" : "View Gym"}
                 </Button>

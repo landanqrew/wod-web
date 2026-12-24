@@ -172,7 +172,7 @@ export function AdjustmentsClient({
               onChange={(event) => setDescription(event.target.value)}
             />
           </FieldRow>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={pending} onClick={saveImpediment}>
               Save Impediment
             </Button>

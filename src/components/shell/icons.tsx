@@ -8,6 +8,7 @@ import {
   Home,
   Info,
   Trophy,
+  User,
   Zap,
 } from "lucide-react";
 import type { NavIcon } from "./nav";
@@ -22,6 +23,7 @@ const MAP = {
   info: Info,
   calendar: CalendarDays,
   building: Building2,
+  user: User,
 } as const;
 
 export function NavGlyph({ icon, size = 18 }: { icon: NavIcon; size?: number }) {

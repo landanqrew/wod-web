@@ -57,7 +57,7 @@ export default async function BenchmarkDetailPage({
         action={<BenchmarkActions workout={workout} />}
       />
 
-      <div className="grid gap-3.5 lg:grid-cols-[1fr_360px] lg:items-start">
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1fr_360px] lg:items-start">
         <WorkoutCard workout={workout} headerRight={<Pill tone="rx">Benchmark</Pill>} />
 
         <div className="flex flex-col gap-3.5">

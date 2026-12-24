@@ -60,7 +60,8 @@ export function CommandPalette() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="ml-auto flex h-9 min-w-[240px] cursor-pointer items-center gap-2 rounded-full border border-border bg-muted px-3.5 text-[13px] text-subtle transition hover:border-border-hi hover:text-muted-fg max-md:min-w-0"
+        className="ml-auto flex h-9 min-w-[240px] cursor-pointer items-center gap-2 rounded-full border border-border bg-muted px-3.5 text-[13px] text-subtle transition hover:border-border-hi hover:text-muted-fg max-md:h-11 max-md:min-w-0"
+        aria-label="Search"
       >
         <Search size={14} />
         <span className="max-md:hidden">Search movements, benchmarks…</span>
@@ -94,7 +95,7 @@ export function CommandPalette() {
                   if (e.key === "Enter" && results[active]) go(results[active]);
                 }}
                 placeholder="Search movements, benchmarks, pages…"
-                className="w-full bg-transparent text-sm outline-none placeholder:text-subtle"
+                className="w-full bg-transparent text-sm outline-none max-md:text-base placeholder:text-subtle"
               />
             </div>
             <div className="max-h-80 overflow-y-auto py-1.5">

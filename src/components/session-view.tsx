@@ -30,7 +30,7 @@ export function SessionView({
           <div
             key={i}
             className={cn(
-              "flex items-start gap-3 rounded-xl border px-3.5 py-2.5",
+              "flex items-start gap-3 rounded-xl border px-3.5 py-2.5 max-md:flex-wrap max-md:justify-between max-md:gap-y-1",
               block.type === "metcon" || block.type === "strength"
                 ? "border-primary/40 bg-primary/8"
                 : "border-border bg-app"
@@ -46,7 +46,7 @@ export function SessionView({
             >
               {titleCase(block.type)}
             </span>
-            <span className="min-w-0 flex-1 text-[13px] text-muted-fg">
+            <span className="min-w-0 flex-1 text-[13px] text-muted-fg max-md:order-last max-md:basis-full">
               {block.workout ? (
                 <b className="block text-ink">{block.workout.name}</b>
               ) : null}
