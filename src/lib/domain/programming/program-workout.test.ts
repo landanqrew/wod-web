@@ -36,6 +36,18 @@ describe("programWorkout", () => {
     }
   });
 
+  it("names workouts without raw format ids", () => {
+    const workout = programWorkout(
+      {
+        floor: { availableEquipment: EQUIPMENT_PRESETS.fullGym, stationCounts: {} },
+        avoidedMuscles: new Set(),
+      },
+      { format: WorkoutFormat.RoundsForTime, movementCount: 3 },
+    );
+
+    expect(workout.name).toMatch(/^ROUNDS FOR TIME: /);
+  });
+
   it("treats equipment with zero declared Stations as unavailable", () => {
     const workout = programWorkout(
       {

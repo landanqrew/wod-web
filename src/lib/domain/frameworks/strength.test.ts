@@ -80,6 +80,12 @@ describe("5/3/1 strength program", () => {
     expect(accessoryBlocks).toHaveLength(0);
   });
 
+  it("names every accessory in plain words", () => {
+    for (const session of generateFiveThreeOneWeek(DEFAULT_531_CONFIG)) {
+      for (const block of session.blocks) expect(block.notes).not.toContain("_");
+    }
+  });
+
   it("generates a full 4-day week", () => {
     const sessions = generateFiveThreeOneWeek(DEFAULT_531_CONFIG);
     expect(sessions).toHaveLength(4);

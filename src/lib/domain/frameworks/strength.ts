@@ -6,6 +6,7 @@ import {
 } from "../models/workout";
 import type { Workout, MovementPrescription } from "../models/workout";
 import { getMovement } from "../movements/library";
+import { titleCase } from "@/lib/format";
 
 /**
  * 5/3/1 program configuration.
@@ -186,7 +187,7 @@ export function generateFiveThreeOneDay(
     const accessories = BBB_ACCESSORY[movementId] ?? [];
     if (accessories.length > 0) {
       const accNotes = accessories
-        .map((id) => `3x10-15 ${getMovement(id)?.name ?? id}`)
+        .map((id) => `3x10-15 ${getMovement(id)?.name ?? titleCase(id)}`)
         .join("\n");
       blocks.push({
         type: SessionBlockType.Accessory,

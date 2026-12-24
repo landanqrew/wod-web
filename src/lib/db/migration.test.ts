@@ -453,3 +453,30 @@ describe("Gym Recovery Window migration", () => {
     }
   });
 });
+
+describe("readable workout names migration", () => {
+  it("rewrites only generated format prefixes", async () => {
+    await client.query("BEGIN");
+    try {
+      await client.query("CREATE TEMP TABLE workouts (id int, name text)");
+      await client.query(`
+        INSERT INTO workouts VALUES
+          (1, 'FOR_TIME: Run, V-Up'),
+          (2, 'ROUNDS_FOR_TIME: Row, Burpee'),
+          (3, 'AMRAP: Run'),
+          (4, 'My FOR_TIME: test')
+      `);
+      await client.query(await readFile("drizzle/0019_readable_workout_names.sql", "utf8"));
+
+      const { rows } = await client.query("SELECT name FROM workouts ORDER BY id");
+      expect(rows.map(({ name }) => name)).toEqual([
+        "FOR TIME: Run, V-Up",
+        "ROUNDS FOR TIME: Row, Burpee",
+        "AMRAP: Run",
+        "My FOR_TIME: test",
+      ]);
+    } finally {
+      await client.query("ROLLBACK");
+    }
+  });
+});

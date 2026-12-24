@@ -9,7 +9,7 @@ import { Pill } from "@/components/ui/pill";
 import { SessionView } from "@/components/session-view";
 import { saveSessionAction } from "@/lib/actions/training";
 import {
-  generateFiveThreeOneWeek,
+  generateFiveThreeOneDay,
   generateStrongLiftsDay,
 } from "@/lib/domain/frameworks/strength";
 import type { FiveThreeOneConfig } from "@/lib/domain/frameworks/strength";
@@ -82,14 +82,25 @@ function useSaveSession() {
   return { save, pending };
 }
 
+type Lift = keyof FiveThreeOneConfig["trainingMax"];
+
+/** One lift per training day, in the order the week runs. */
+const FIVE_THREE_ONE_DAYS: { value: Lift; label: string }[] = [
+  { value: "squat", label: "Squat" },
+  { value: "bench", label: "Bench" },
+  { value: "deadlift", label: "Deadlift" },
+  { value: "press", label: "Press" },
+];
+
 function FiveThreeOne() {
   const { save, pending } = useSaveSession();
   const [tm, setTm] = React.useState({ squat: 315, bench: 225, deadlift: 405, press: 145 });
   const [week, setWeek] = React.useState<1 | 2 | 3 | 4>(1);
   const [bbb, setBbb] = React.useState(true);
+  const [lift, setLift] = React.useState<Lift>("squat");
 
   const config: FiveThreeOneConfig = { trainingMax: tm, week, includeBBB: bbb };
-  const days = generateFiveThreeOneWeek(config);
+  const session = generateFiveThreeOneDay(lift, config);
 
   return (
     <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
@@ -132,18 +143,21 @@ function FiveThreeOne() {
       </Card>
 
       <div className="flex flex-col gap-3.5">
-        {days.map((session, i) => (
-          <SessionView
-            key={i}
-            session={session}
-            title={session.notes ?? `Day ${i + 1}`}
-            action={
-              <Button size="sm" onClick={() => save(session)} disabled={pending}>
-                Save day
-              </Button>
-            }
-          />
-        ))}
+        <Segmented
+          value={lift}
+          onChange={setLift}
+          options={FIVE_THREE_ONE_DAYS}
+          className="self-start"
+        />
+        <SessionView
+          session={session}
+          title={session.notes}
+          action={
+            <Button size="sm" onClick={() => save(session)} disabled={pending}>
+              Save day
+            </Button>
+          }
+        />
       </div>
     </div>
   );
