@@ -11,6 +11,7 @@ import {
   STRENGTH_SETS,
 } from "../prescription";
 import { filterAllowedMovements } from "../scaling";
+import { formatLabel } from "@/lib/format";
 
 export interface ProgrammingFloor {
   availableEquipment: EquipmentInventory;
@@ -298,7 +299,7 @@ function generateId(): string {
 function formatWorkoutName(format: WorkoutFormat, movements: Movement[]): string {
   const movementNames = movements.slice(0, 3).map((movement) => movement.name);
   const suffix = movements.length > 3 ? " + more" : "";
-  return `${format.toUpperCase()}: ${movementNames.join(", ")}${suffix}`;
+  return `${formatLabel(format).toUpperCase()}: ${movementNames.join(", ")}${suffix}`;
 }
 
 function estimateDuration(timing: {

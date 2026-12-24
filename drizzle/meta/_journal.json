@@ -134,6 +134,13 @@
       "when": 1798050693051,
       "tag": "0018_chunky_scarlet_spider",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798137433221,
+      "tag": "0019_readable_workout_names",
+      "breakpoints": true
     }
   ]
 }
