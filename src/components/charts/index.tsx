@@ -154,9 +154,9 @@ export function BarChart({
   const max = Math.max(...data.map((d) => d.value), 1);
   return (
     <div className="flex items-end gap-1.5" style={{ height }}>
-      {data.map((d) => (
-        <div key={d.label} className="group flex flex-1 flex-col items-center justify-end gap-1.5">
-          <span className="font-mono text-[10px] text-subtle opacity-0 transition group-hover:opacity-100">
+      {data.map((d, i) => (
+        <div key={d.label} className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+          <span className="whitespace-nowrap font-mono text-[10px] text-subtle opacity-0 transition group-hover:opacity-100">
             {formatValue(d.value)}
           </span>
           <span
@@ -166,7 +166,15 @@ export function BarChart({
               background: d.value === 0 ? "var(--color-muted)" : tone,
             }}
           />
-          <span className="truncate text-[10px] text-subtle">{d.label}</span>
+          {/* Phones label every other column; twelve dates don't fit side by side. */}
+          <span
+            className={cn(
+              "whitespace-nowrap text-[10px] text-subtle",
+              (data.length - 1 - i) % 2 === 1 && "max-md:invisible"
+            )}
+          >
+            {d.label}
+          </span>
         </div>
       ))}
     </div>

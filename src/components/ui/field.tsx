@@ -13,8 +13,9 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   );
 }
 
+// 16px on phones: iOS Safari zooms the page when a smaller input takes focus.
 const CONTROL =
-  "w-full rounded-lg border border-border bg-app px-3 py-2 text-ink outline-none transition placeholder:text-subtle focus:border-primary/40 focus:ring-2 focus:ring-primary/25 disabled:opacity-50";
+  "w-full max-md:text-base rounded-lg border border-border bg-app px-3 py-2 text-ink outline-none transition placeholder:text-subtle focus:border-primary/40 focus:ring-2 focus:ring-primary/25 disabled:opacity-50";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
@@ -71,7 +72,7 @@ export function Segmented<T extends string>({
   return (
     <div
       className={cn(
-        "inline-flex gap-0.5 rounded-full border border-border bg-app p-1",
+        "inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-border bg-app p-1 [scrollbar-width:none]",
         className
       )}
     >
@@ -81,7 +82,7 @@ export function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "cursor-pointer rounded-full px-3 py-1 text-[13px] transition",
+            "shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 py-1 text-[13px] transition max-md:py-2",
             value === o.value
               ? "bg-primary font-semibold text-on-primary"
               : "text-muted-fg hover:text-ink"
@@ -109,7 +110,7 @@ export function ChipToggle({
       type="button"
       onClick={onClick}
       className={cn(
-        "cursor-pointer rounded-full border px-3 py-1 text-[13px] transition",
+        "cursor-pointer rounded-full border px-3 py-1 text-[13px] transition max-md:px-3.5 max-md:py-2",
         active
           ? "border-primary/50 bg-primary/12 text-primary"
           : "border-border-hi text-muted-fg hover:bg-muted hover:text-ink"
@@ -141,7 +142,7 @@ export function Toggle({
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex cursor-pointer items-center gap-2.5 disabled:cursor-wait disabled:opacity-60"
+      className="flex cursor-pointer items-center gap-2.5 max-md:min-h-11 disabled:cursor-wait disabled:opacity-60"
     >
       <span
         className={cn(

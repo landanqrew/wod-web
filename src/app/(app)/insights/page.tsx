@@ -21,7 +21,7 @@ export default async function InsightsPage() {
         subtitle={`Bias and fatigue analysis over ${biasReport.periodDays} days · ${biasReport.totalWorkouts} workouts`}
       />
 
-      <div className="grid gap-3.5 xl:grid-cols-2 xl:items-start">
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2 xl:items-start">
         <div className="flex flex-col gap-3.5">
           <Card className="flex flex-col gap-3 p-5">
             <CardHeader

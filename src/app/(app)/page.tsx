@@ -153,7 +153,7 @@ export default async function DashboardPage() {
               automatically.
             </p>
           ) : null}
-          <div className="mt-1 flex gap-2">
+          <div className="mt-1 flex flex-wrap gap-2">
             <Link href="/generate">
               <Button variant="primary" size="sm">
                 <Zap size={14} strokeWidth={2.4} /> Generate workout
@@ -185,7 +185,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-3.5 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[2fr_1fr]">
         <Card className="overflow-hidden">
           <CardHeader
             title="Recent results"

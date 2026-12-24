@@ -92,7 +92,7 @@ function FiveThreeOne() {
   const days = generateFiveThreeOneWeek(config);
 
   return (
-    <div className="grid gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
+    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
       <Card className="flex flex-col gap-4 p-5">
         <div>
           <h2 className="text-[15px] font-bold">Training maxes</h2>
@@ -163,7 +163,7 @@ function StrongLifts() {
   const session = generateStrongLiftsDay(day, weights);
 
   return (
-    <div className="grid gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
+    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
       <Card className="flex flex-col gap-4 p-5">
         <div>
           <h2 className="text-[15px] font-bold">Working weights</h2>
@@ -220,7 +220,7 @@ function Running() {
   const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   return (
-    <div className="grid gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
+    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
       <Card className="flex flex-col gap-4 p-5">
         <FieldRow label="Plan">
           <Select
@@ -321,7 +321,7 @@ function Splits() {
   const session = generateSplitDay(split, dayIndex);
 
   return (
-    <div className="grid gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
+    <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[340px_1fr] xl:items-start">
       <Card className="flex flex-col gap-4 p-5">
         <FieldRow label="Split">
           <Select

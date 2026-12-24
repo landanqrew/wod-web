@@ -87,7 +87,7 @@ export function HistoryClient({
         <select
           value={format}
           onChange={(e) => setFormat(e.target.value)}
-          className="h-9 cursor-pointer rounded-full border border-border bg-app px-3.5 text-[13px] text-muted-fg outline-none focus:ring-2 focus:ring-primary/25"
+          className="h-9 cursor-pointer rounded-full border border-border bg-app px-3.5 text-[13px] text-muted-fg outline-none focus:ring-2 focus:ring-primary/25 max-md:h-11 max-md:text-base"
         >
           <option value="all">Any format</option>
           {Object.values(WorkoutFormat).map((f) => (

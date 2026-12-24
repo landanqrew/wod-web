@@ -207,7 +207,7 @@ export function GenerateClient({
         subtitle="Constraint-aware programming — equipment and impediments are applied before a single movement is picked."
       />
 
-      <div className="grid gap-3.5 xl:grid-cols-[380px_1fr] xl:items-start">
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-[380px_1fr] xl:items-start">
         <Card className="flex flex-col gap-4 p-5">
           <div className="flex flex-col gap-2">
             <Label>Format</Label>

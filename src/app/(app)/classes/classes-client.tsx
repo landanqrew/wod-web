@@ -641,7 +641,7 @@ export function ClassesClient({
                 </FieldRow>
               ))}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={pending} onClick={save}>
               Save Class
             </Button>
@@ -835,7 +835,7 @@ export function ClassesClient({
               }
             />
           </FieldRow>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {!programmingDraft.libraryWorkoutId && programmingDraft.localDate ? (
               <Button variant="primary" disabled={pending} onClick={saveProgrammedWorkout}>
                 {programmingDraft.sessionId ? "Save this Session" : "Publish gym-day"}
@@ -1038,7 +1038,7 @@ export function ClassesClient({
                       />
                     </FieldRow>
                   ))}
-                  <div className="flex gap-2 sm:col-span-2">
+                  <div className="flex flex-wrap gap-2 sm:col-span-2">
                     <Button variant="primary" disabled={pending} onClick={saveOverride}>
                       Apply override
                     </Button>

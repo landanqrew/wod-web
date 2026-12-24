@@ -140,14 +140,14 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
 
         <div className="flex flex-col gap-2">
           <Label>RPE</Label>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 max-md:grid max-md:grid-cols-5">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
                 type="button"
                 onClick={() => setRpe(rpe === n ? undefined : n)}
                 className={cn(
-                  "h-8 w-8 cursor-pointer rounded-full border font-mono text-[13px] transition",
+                  "h-8 w-8 cursor-pointer rounded-full border font-mono text-[13px] transition max-md:h-11 max-md:w-full",
                   rpe === n
                     ? n >= 9
                       ? "border-danger/50 bg-danger/20 text-danger"
@@ -216,7 +216,7 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
                             })
                           }
                           className={cn(
-                            "cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] transition",
+                            "cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] transition max-md:px-3.5 max-md:py-2 max-md:text-[13px]",
                             feedback[m.movementId] === option.value
                               ? "border-primary/50 bg-primary font-semibold text-on-primary"
                               : "border-border-hi text-muted-fg hover:bg-muted hover:text-ink",

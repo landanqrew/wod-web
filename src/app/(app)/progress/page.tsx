@@ -45,7 +45,7 @@ export default async function ProgressPage() {
 
       {/* Two independent columns rather than grid rows, so a short card never
           leaves a gap under a tall neighbour. */}
-      <div className="grid items-start gap-3.5 xl:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-3.5 xl:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-3.5">
           <Card className="p-5">
             <CardHeader
