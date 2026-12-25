@@ -1,5 +1,6 @@
 import type { WorkoutResult } from "../models/workout-result";
 import { filterByDateRange } from "./history";
+import { movementResultVolume } from "./movement-results";
 
 /**
  * Summary of training volume for a period.
@@ -12,7 +13,7 @@ export interface VolumeSummary {
   totalWorkouts: number;
   /** Number of Rx workouts */
   rxWorkouts: number;
-  /** Total training load (sum of all load * reps across all movements) */
+  /** Total training load (sum of all load * reps * sets across all movements) */
   totalVolumeLbs: number;
   /** Average RPE across all workouts (where reported) */
   averageRpe: number | null;
@@ -27,7 +28,7 @@ export interface VolumeSummary {
  */
 export interface MovementVolume {
   movementId: string;
-  /** Total sets this movement appeared in */
+  /** Total sets performed */
   totalSets: number;
   /** Total reps across all workouts */
   totalReps: number;
@@ -79,13 +80,13 @@ export class VolumeTracker {
           loads: [],
         };
 
-        existing.totalSets++;
-        existing.totalReps += mr.reps ?? 0;
+        existing.totalSets += mr.sets ?? 1;
+        existing.totalReps += (mr.reps ?? 0) * (mr.sets ?? 1);
 
         if (mr.load !== undefined && mr.load > 0) {
           existing.maxLoad = Math.max(existing.maxLoad, mr.load);
           existing.loads.push(mr.load);
-          totalVolumeLbs += mr.load * (mr.reps ?? 1);
+          totalVolumeLbs += movementResultVolume(mr);
         }
 
         movementMap.set(mr.movementId, existing);

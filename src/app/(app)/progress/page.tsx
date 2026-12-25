@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { heaviestPerMovement } from "@/lib/domain/tracking/movement-results";
 import { requireAthlete } from "@/lib/data/athlete";
 import { loadTrainingSnapshot, weeklyVolume } from "@/lib/data/analysis";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
@@ -20,7 +21,7 @@ export default async function ProgressPage() {
   // Deepest load history wins the featured progression slot.
   const loadSeries = new Map<string, { at: string; value: number }[]>();
   for (const r of results) {
-    for (const m of r.movementResults) {
+    for (const m of heaviestPerMovement(r)) {
       if (!m.load) continue;
       loadSeries.set(m.movementId, [
         ...(loadSeries.get(m.movementId) ?? []),

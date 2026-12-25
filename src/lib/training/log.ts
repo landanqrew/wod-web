@@ -12,8 +12,9 @@ import {
 import { prToRow, resultToRow, rowToPR, workoutToRow } from "@/lib/db/mappers";
 import { getPRs } from "@/lib/data/training";
 import { newId } from "@/lib/ids";
-import { assignedWorkoutResultSchema, logResultSchema } from "@/lib/validation";
+import { assignedWorkoutResultSchema, logResultSchema, pastWorkoutSchema } from "@/lib/validation";
 import { PRTracker } from "@/lib/domain/tracking/pr-tracker";
+import { buildPastWorkoutLog } from "./past-workout";
 import { learnLoadsFromResult } from "./strength";
 import type { Workout } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
@@ -30,7 +31,8 @@ export async function upsertWorkout(workout: Workout, athleteId: string | null):
  */
 export async function logResultForAthlete(
   athleteId: string,
-  raw: unknown
+  raw: unknown,
+  { detectWorkoutPRs = true }: { detectWorkoutPRs?: boolean } = {}
 ): Promise<{ result: WorkoutResult; prs: PersonalRecord[] }> {
   const input = logResultSchema.parse(raw);
 
@@ -65,11 +67,37 @@ export async function logResultForAthlete(
 
   await db.insert(workoutResults).values(resultToRow(result));
 
-  const prs = new PRTracker(await getPRs(athleteId)).detectPRs(result);
+  const prs = new PRTracker(await getPRs(athleteId))
+    .detectPRs(result)
+    .filter((pr) => detectWorkoutPRs || pr.referenceType !== "workout");
   if (prs.length > 0) await db.insert(personalRecords).values(prs.map(prToRow));
   await learnLoadsFromResult(athleteId, result, input.loadFeedback);
 
   return { result, prs };
+}
+
+/**
+ * Log a workout done earlier. Its Workout is a one-off built from what was typed
+ * in, so a whole-workout PR would fire every time; only movement PRs count.
+ */
+export async function logPastWorkoutForAthlete(athleteId: string, raw: unknown, now = new Date()) {
+  const input = pastWorkoutSchema.parse(raw);
+  if (new Date(input.performedAt) > now) throw new Error("A past workout cannot be in the future");
+  return logResultForAthlete(athleteId, buildPastWorkoutLog(input, newId("wod")), {
+    detectWorkoutPRs: false,
+  });
+}
+
+/** Remove a result along with the PRs it set, so a mistyped entry leaves nothing behind. */
+export async function deleteResultForAthlete(athleteId: string, resultId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(personalRecords)
+      .where(and(eq(personalRecords.workoutResultId, resultId), eq(personalRecords.athleteId, athleteId)));
+    await tx
+      .delete(workoutResults)
+      .where(and(eq(workoutResults.id, resultId), eq(workoutResults.athleteId, athleteId)));
+  });
 }
 
 /** Log exactly the Assigned Workout owned by this athlete's Class Reservation. */

@@ -1,6 +1,6 @@
 import { ScoreType } from "@/lib/domain/models/workout";
 import type { WorkoutFormat } from "@/lib/domain/models/workout";
-import type { WorkoutResult } from "@/lib/domain/models/workout-result";
+import type { MovementResult, WorkoutResult } from "@/lib/domain/models/workout-result";
 import type { MovementPrescription } from "@/lib/domain/models/workout";
 import { getMovement } from "@/lib/domain/movements/library";
 
@@ -48,6 +48,15 @@ export function formatScore(result: WorkoutResult): string {
     default:
       return EM_DASH;
   }
+}
+
+/** What one set of a logged line was: "10 reps", "15 cal", "400 m", "0:30". */
+export function formatMovementAmount(result: MovementResult): string {
+  if (result.reps !== undefined) return `${formatNumber(result.reps)} reps`;
+  if (result.calories !== undefined) return `${formatNumber(result.calories)} cal`;
+  if (result.distance !== undefined) return `${formatNumber(result.distance)} m`;
+  if (result.duration !== undefined) return formatSeconds(result.duration);
+  return EM_DASH;
 }
 
 export function formatPRValue(value: number, unit: string): string {

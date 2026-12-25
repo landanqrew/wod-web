@@ -1,5 +1,6 @@
 import type { MovementPrescription } from "../models/workout";
 import type { WorkoutResult } from "../models/workout-result";
+import { heaviestPerMovement } from "../tracking/movement-results";
 
 export const DEFAULT_LOAD_ADJUSTMENT_REVIEW_SESSIONS = 5;
 
@@ -64,7 +65,7 @@ export function loadAdjustmentReview(
         new Date(left.performedAt).getTime(),
     )
     .flatMap((result) => {
-      const movement = result.movementResults.find(
+      const movement = heaviestPerMovement(result).find(
         ({ movementId }) => movementId === policy.movementId,
       );
       return movement ? [movement] : [];

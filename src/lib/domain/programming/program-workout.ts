@@ -296,7 +296,7 @@ function generateId(): string {
   return `wod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function formatWorkoutName(format: WorkoutFormat, movements: Movement[]): string {
+export function formatWorkoutName(format: WorkoutFormat, movements: Movement[]): string {
   const movementNames = movements.slice(0, 3).map((movement) => movement.name);
   const suffix = movements.length > 3 ? " + more" : "";
   return `${formatLabel(format).toUpperCase()}: ${movementNames.join(", ")}${suffix}`;

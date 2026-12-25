@@ -46,15 +46,24 @@ export interface WorkoutResult {
 }
 
 /**
- * Result data for a single movement within a workout.
+ * One logged line of a movement. A movement repeats when its load or reps changed
+ * between sets.
  */
 export interface MovementResult {
   /** The movement ID that was actually performed (may differ from prescription if scaled) */
   movementId: string;
   /** Load used in lbs */
   load?: number;
-  /** Reps completed */
+  /** Times this line was performed: strength sets, or rounds of a conditioning workout. */
+  sets?: number;
+  /** Reps completed per set */
   reps?: number;
+  /** Calories per set */
+  calories?: number;
+  /** Distance in meters per set */
+  distance?: number;
+  /** Duration in seconds per set */
+  duration?: number;
   /** Whether this specific movement was performed as prescribed */
   rx: boolean;
 }
