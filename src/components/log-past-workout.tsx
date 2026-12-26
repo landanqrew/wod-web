@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus, Plus } from "lucide-react";
 import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@/components/log-fields";
+import { IntervalPresetPicker } from "@/components/interval-preset-picker";
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
 import { Button } from "@/components/ui/button";
 import { ChipToggle, FieldRow, Input, Label, Textarea } from "@/components/ui/field";
 import { SidePane } from "@/components/ui/side-pane";
 import { logPastWorkoutAction } from "@/lib/actions/training";
 import { DifficultyTier } from "@/lib/domain/models/movement";
+import { intervalDefaults, IntervalPreset, isSustainedCardio } from "@/lib/domain/intervals";
 import { ScoreType, WorkoutFormat } from "@/lib/domain/models/workout";
 import { getAllMovements } from "@/lib/domain/movements/library";
 import {
@@ -22,7 +24,7 @@ import {
   type MovementLine,
 } from "@/lib/domain/tracking/movement-lines";
 import { formatLabel } from "@/lib/format";
-import { PAST_WORKOUT_FORMATS, type PastWorkoutField } from "@/lib/training/past-workout";
+import { PAST_WORKOUT_FORMATS, pastWorkoutScoreType, type PastWorkoutField } from "@/lib/training/past-workout";
 
 const FIELD_LABELS: Record<PastWorkoutField, string> = {
   timeCap: "Time cap (min)",
@@ -52,6 +54,7 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
   const [today] = React.useState(() => localDate(0));
   const [date, setDate] = React.useState(() => localDate(-1));
   const [format, setFormat] = React.useState<WorkoutFormat>(WorkoutFormat.AMRAP);
+  const [preset, setPreset] = React.useState<IntervalPreset | undefined>();
   const [answers, setAnswers] = React.useState<Partial<Record<PastWorkoutField, string>>>({});
   const [score, setScore] = React.useState<Record<string, string>>({});
   const [lines, setLines] = React.useState<MovementLine[]>([]);
@@ -60,7 +63,8 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
   const [tier, setTier] = React.useState<DifficultyTier>(DifficultyTier.Intermediate);
   const [notes, setNotes] = React.useState("");
 
-  const { fields, scoreType } = PAST_WORKOUT_FORMATS[format];
+  const { fields } = PAST_WORKOUT_FORMATS[format];
+  const scoreType = pastWorkoutScoreType(format, preset);
   const asksForScore = scoreType !== ScoreType.None && scoreType !== ScoreType.Load;
   const scored = asksForScore ? scoreFields(scoreType, score) : {};
   const setsWhenBlank = impliedSets(format, {
@@ -70,7 +74,28 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
 
   function chooseFormat(next: WorkoutFormat) {
     setFormat(next);
+    setPreset(undefined);
     setAnswers(next === WorkoutFormat.Tabata ? TABATA_DEFAULTS : {});
+  }
+
+  function choosePreset(next: IntervalPreset | undefined) {
+    setPreset(next);
+    if (!next) return setAnswers({});
+    const { rounds, workInterval, restInterval } = intervalDefaults(next);
+    setAnswers({
+      rounds: String(rounds),
+      workInterval: String(workInterval),
+      restInterval: String(restInterval),
+    });
+  }
+
+  function addMovement(movementId: string) {
+    const duration = Number(answers.workInterval);
+    const line =
+      preset && duration && isSustainedCardio(movementId)
+        ? createMovementLine(movementId, { duration }, Number(answers.rounds))
+        : createMovementLine(movementId);
+    setLines((prev) => [...prev, line]);
   }
 
   async function save() {
@@ -87,6 +112,7 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
       const { result: _result, prs } = await logPastWorkoutAction({
         performedAt: performedAt(date),
         format,
+        intervalPreset: preset,
         ...Object.fromEntries(
           fields.map((field) => [field, answers[field] ? Number(answers[field]) : undefined]),
         ),
@@ -144,6 +170,10 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
+        {format === WorkoutFormat.Interval ? (
+          <IntervalPresetPicker value={preset} onChange={choosePreset} />
+        ) : null}
+
         {fields.length > 0 ? (
           <div className="grid grid-cols-2 gap-3">
             {fields.map((field) => (
@@ -176,7 +206,7 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           <MovementLinesEditor lines={lines} onChange={setLines} impliedSets={setsWhenBlank} />
           {lines.length < MAX_MOVEMENT_LINES ? (
             <MovementPicker
-              onPick={(movementId) => setLines((prev) => [...prev, createMovementLine(movementId)])}
+              onPick={addMovement}
             />
           ) : null}
         </div>
@@ -190,7 +220,9 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
             rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Anything worth remembering?"
+            placeholder={
+              preset ? "Pace, heart rate, how well did the rounds hold up?" : "Anything worth remembering?"
+            }
           />
         </FieldRow>
       </div>

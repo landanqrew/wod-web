@@ -12,6 +12,11 @@ export function formatSeconds(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+/** Interval lengths: "20s" under a minute, "4:00" from there up. */
+export function formatInterval(seconds: number): string {
+  return seconds < 60 ? `${seconds}s` : formatSeconds(seconds);
+}
+
 export function parseClock(value: string): number | undefined {
   const parts = value.trim().split(":");
   if (parts.length === 2) {
@@ -45,6 +50,8 @@ export function formatScore(result: WorkoutResult): string {
       return result.totalCalories !== undefined ? `${result.totalCalories} cal` : EM_DASH;
     case ScoreType.Distance:
       return result.totalDistance !== undefined ? `${formatNumber(result.totalDistance)} m` : EM_DASH;
+    case ScoreType.None:
+      return "Completed";
     default:
       return EM_DASH;
   }
@@ -87,7 +94,7 @@ export function prescriptionLine(p: MovementPrescription): string {
   if (p.reps !== undefined) bits.push(`${p.reps}`);
   if (p.calories !== undefined) bits.push(`${p.calories} cal`);
   if (p.distance !== undefined) bits.push(`${p.distance} m`);
-  if (p.duration !== undefined) bits.push(`${p.duration}s`);
+  if (p.duration !== undefined) bits.push(formatInterval(p.duration));
   const prefix = bits.length ? `${bits.join(" / ")} ` : "";
   const load = p.rxLoad
     ? ` @ ${p.rxLoad.male}/${p.rxLoad.female} lb`

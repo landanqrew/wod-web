@@ -1,4 +1,5 @@
 import { formatSeconds, parseClock } from "@/lib/format";
+import { fillsWorkInterval } from "../intervals";
 import { Modality } from "../models/body";
 import { LoadType, type Movement } from "../models/movement";
 import { WorkoutFormat, type MovementPrescription, type Workout } from "../models/workout";
@@ -63,10 +64,12 @@ export function createMovementLine(
 
 /** Start a log from what was prescribed. */
 export function linesFromWorkout(workout: Workout): MovementLine[] {
-  const sets = workout.format === WorkoutFormat.Strength ? workout.rounds : undefined;
-  return workout.movements.map(({ movementId, movement: _movement, ...prescription }) =>
-    createMovementLine(movementId, prescription, sets),
-  );
+  return workout.movements.map((line) => {
+    const { movementId, movement: _movement, ...prescription } = line;
+    const isPerRound =
+      workout.format === WorkoutFormat.Strength || fillsWorkInterval(workout, line);
+    return createMovementLine(movementId, prescription, isPerRound ? workout.rounds : undefined);
+  });
 }
 
 /** Copy a line directly below itself, ready for a different weight or rep count. */
