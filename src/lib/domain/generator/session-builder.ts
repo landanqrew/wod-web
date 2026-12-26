@@ -1,6 +1,7 @@
 import type { Athlete } from "../models/athlete";
 import type { Workout, TrainingSession, SessionBlock } from "../models/workout";
 import { SessionBlockType, WorkoutFormat } from "../models/workout";
+import { cardioMinutes, DEFAULT_FINISHER_MINUTES } from "../cardio/cardio";
 import { generateWorkout } from "./workout-generator";
 import type { GenerateOptions } from "./workout-generator";
 import { generateWarmUp, generateCoolDown } from "./warmup-engine";
@@ -18,6 +19,8 @@ export interface SessionOptions {
   includeCoolDown?: boolean;
   /** Provide a pre-built workout instead of generating one */
   workout?: Workout;
+  /** Cardio workout to add after the main one */
+  finisher?: Workout;
   /** Options for generating the WOD (if no workout provided) */
   generateOptions?: GenerateOptions;
 }
@@ -74,10 +77,19 @@ export function buildSession(
   }
 
   blocks.push({
-    type: SessionBlockType.Metcon,
-    durationMinutes: workout.estimatedDuration ?? wodMinutes,
+    type:
+      workout.format === WorkoutFormat.Cardio ? SessionBlockType.Cardio : SessionBlockType.Metcon,
+    durationMinutes: cardioMinutes(workout) ?? workout.estimatedDuration ?? wodMinutes,
     workout,
   });
+
+  if (options.finisher) {
+    blocks.push({
+      type: SessionBlockType.Cardio,
+      durationMinutes: cardioMinutes(options.finisher) ?? DEFAULT_FINISHER_MINUTES,
+      workout: options.finisher,
+    });
+  }
 
   if (includeCoolDown) {
     blocks.push({

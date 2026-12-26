@@ -33,6 +33,8 @@ export interface WorkoutResult {
   totalCalories?: number;
   /** Distance in meters (for distance-based scoring) */
   totalDistance?: number;
+  /** Average heart rate in bpm (for cardio) */
+  averageHeartRate?: number;
   /** Rate of Perceived Exertion (1-10 scale) */
   rpe?: number;
   /** Whether the workout was completed as prescribed */

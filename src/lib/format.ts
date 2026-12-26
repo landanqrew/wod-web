@@ -14,6 +14,10 @@ export function formatSeconds(seconds: number): string {
 
 export function parseClock(value: string): number | undefined {
   const parts = value.trim().split(":");
+  if (parts.length === 3) {
+    const [h, m, s] = parts.map(Number);
+    return [h, m, s].every(Number.isFinite) ? h * 3600 + m * 60 + s : undefined;
+  }
   if (parts.length === 2) {
     const m = Number(parts[0]);
     const s = Number(parts[1]);
@@ -25,6 +29,11 @@ export function parseClock(value: string): number | undefined {
 
 export function formatNumber(n: number): string {
   return n.toLocaleString("en-US");
+}
+
+/** "30s" for a hold, "45:00" for anything of a minute or more. */
+export function formatDuration(seconds: number): string {
+  return seconds < 60 ? `${seconds}s` : formatSeconds(seconds);
 }
 
 /** The single line an athlete reads as "their score". */
@@ -45,6 +54,8 @@ export function formatScore(result: WorkoutResult): string {
       return result.totalCalories !== undefined ? `${result.totalCalories} cal` : EM_DASH;
     case ScoreType.Distance:
       return result.totalDistance !== undefined ? `${formatNumber(result.totalDistance)} m` : EM_DASH;
+    case ScoreType.Cardio:
+      return result.timeSeconds !== undefined ? formatSeconds(result.timeSeconds) : EM_DASH;
     default:
       return EM_DASH;
   }
@@ -87,14 +98,15 @@ export function prescriptionLine(p: MovementPrescription): string {
   if (p.reps !== undefined) bits.push(`${p.reps}`);
   if (p.calories !== undefined) bits.push(`${p.calories} cal`);
   if (p.distance !== undefined) bits.push(`${p.distance} m`);
-  if (p.duration !== undefined) bits.push(`${p.duration}s`);
+  if (p.duration !== undefined) bits.push(formatDuration(p.duration));
   const prefix = bits.length ? `${bits.join(" / ")} ` : "";
   const load = p.rxLoad
     ? ` @ ${p.rxLoad.male}/${p.rxLoad.female} lb`
     : p.load !== undefined
       ? ` @ ${p.load} lb`
       : "";
-  return `${prefix}${name}${load}`;
+  const zone = p.heartRateZone ? ` in Zone ${p.heartRateZone}` : "";
+  return `${prefix}${name}${load}${zone}`;
 }
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -107,6 +119,7 @@ const FORMAT_LABELS: Record<string, string> = {
   strength: "Strength",
   chipper: "Chipper",
   ladder: "Ladder",
+  cardio: "Cardio",
 };
 
 export function formatLabel(format: WorkoutFormat | string): string {

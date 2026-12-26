@@ -41,15 +41,17 @@ export async function scaleWorkoutAction(raw: unknown): Promise<ScaledWorkout[]>
   }));
 }
 
-export async function buildSessionAction(raw: unknown): Promise<{
+export async function buildSessionAction(raw: unknown, rawFinisher?: unknown): Promise<{
   session: TrainingSession;
   warmUpDrills: WarmUpDrill[];
   coolDownDrills: CoolDownDrill[];
 }> {
   const athlete = await requireAthlete();
   const workout = workoutSchema.parse(raw) as Workout;
+  const finisher = rawFinisher ? (workoutSchema.parse(rawFinisher) as Workout) : undefined;
   const result = buildSession(athlete, {
     workout,
+    finisher,
     totalMinutes: athlete.preferredDuration ?? 60,
   });
   return {

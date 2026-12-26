@@ -32,7 +32,8 @@ export type MovementTag =
   | "plyometric" // explosive jumping movements
   | "rotational" // movements with twisting
   | "conditioning" // loaded, but built for conditioning, not strength (wall balls, swings)
-  | "isolation"; // single-joint accessory work, never picked for generated WODs
+  | "isolation" // single-joint accessory work, never picked for generated WODs
+  | "steady_cardio"; // only makes sense as a whole workout, never picked for generated WODs
 
 /**
  * How a movement is typically loaded / scored.

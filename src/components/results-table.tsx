@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState } from "@/components/ui/card";
 import { EM_DASH, formatLabel, formatScore, formatShortDate } from "@/lib/format";
-import type { Workout } from "@/lib/domain/models/workout";
+import { ScoreType, type Workout } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
 
 export function ResultsTable({
@@ -115,7 +115,7 @@ export function ResultsTable({
 function ResultTags({ result, isPR }: { result: WorkoutResult; isPR: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      {result.rx ? (
+      {result.scoreType === ScoreType.Cardio ? null : result.rx ? (
         <Pill tone="rx">Rx</Pill>
       ) : (
         <Pill tone="scaled">{result.scalingTier ? formatTier(result.scalingTier) : "Scaled"}</Pill>

@@ -7,9 +7,10 @@ import { SidePane } from "@/components/ui/side-pane";
 import { Button } from "@/components/ui/button";
 import { FieldRow, Label, Textarea } from "@/components/ui/field";
 import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@/components/log-fields";
+import { CardioEntryFields } from "@/components/cardio-fields";
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
 import { logAssignedWorkoutResultAction, logResultAction } from "@/lib/actions/training";
-import type { Workout } from "@/lib/domain/models/workout";
+import { WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
 import { DifficultyTier } from "@/lib/domain/models/movement";
 import { getMovement } from "@/lib/domain/movements/library";
 import {
@@ -18,6 +19,11 @@ import {
   linesFromWorkout,
   linesToResults,
 } from "@/lib/domain/tracking/movement-lines";
+import {
+  cardioMovementResult,
+  createCardioEntry,
+  readCardioEntry,
+} from "@/lib/domain/tracking/cardio-entry";
 import { heaviestPerMovement } from "@/lib/domain/tracking/movement-results";
 import { cn } from "@/lib/utils";
 import type { LoadFeedback } from "@/lib/domain/strength/one-rep-max";
@@ -47,6 +53,7 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
   const [notes, setNotes] = React.useState("");
   const [score, setScore] = React.useState<Record<string, string>>({});
   const [lines, setLines] = React.useState(() => linesFromWorkout(workout));
+  const [cardioEntry, setCardioEntry] = React.useState(() => cardioEntryFor(workout));
   const [feedback, setFeedback] = React.useState<Record<string, LoadFeedback>>({});
 
   // The pane stays mounted while the workout behind it is regenerated or edited.
@@ -54,9 +61,12 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
   if (linesFor !== workout) {
     setLinesFor(workout);
     setLines(linesFromWorkout(workout));
+    setCardioEntry(cardioEntryFor(workout));
     setFeedback({});
   }
 
+  const isCardio = workout.format === WorkoutFormat.Cardio;
+  const cardioMovementId = workout.movements[0]?.movementId ?? "";
   const scored = scoreFields(workout.scoreType, score);
   const setsWhenBlank = impliedSets(workout.format, {
     rounds: workout.rounds,
@@ -68,13 +78,17 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
   async function save() {
     setPending(true);
     try {
-      const movementResults = linesToResults(lines, rx, setsWhenBlank);
+      const cardioScore = isCardio ? readCardioEntry(cardioEntry) : undefined;
+      const movementResults = cardioScore
+        ? [cardioMovementResult(cardioMovementId, cardioScore)]
+        : linesToResults(lines, rx, setsWhenBlank);
       const input = {
         workout: persistWorkout ? stripWorkout(workout) : undefined,
         workoutId: workout.id,
         performedAt: new Date().toISOString(),
         scoreType: workout.scoreType,
         ...scored,
+        ...cardioScore,
         rpe,
         rx,
         scalingTier: rx ? undefined : tier,
@@ -129,12 +143,22 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
       }
     >
       <div className="flex flex-col gap-5">
-        <ScoreInputs scoreType={workout.scoreType} score={score} onChange={setScoreField} />
+        {isCardio ? (
+          <CardioEntryFields
+            movementId={cardioMovementId}
+            entry={cardioEntry}
+            onChange={setCardioEntry}
+          />
+        ) : (
+          <ScoreInputs scoreType={workout.scoreType} score={score} onChange={setScoreField} />
+        )}
 
         <RpePicker value={rpe} onChange={setRpe} />
-        <RxFields rx={rx} onRxChange={setRx} tier={tier} onTierChange={setTier} />
+        {isCardio ? null : (
+          <RxFields rx={rx} onRxChange={setRx} tier={tier} onTierChange={setTier} />
+        )}
 
-        {workout.movements.length > 0 ? (
+        {!isCardio && workout.movements.length > 0 ? (
           <div className="flex flex-col gap-2">
             <Label>What you did</Label>
             <MovementLinesEditor
@@ -187,6 +211,10 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
       </div>
     </SidePane>
   );
+}
+
+function cardioEntryFor({ movements: [prescription] }: Workout) {
+  return createCardioEntry(prescription?.movementId ?? "", prescription?.duration);
 }
 
 /** Server-side zod rejects the hydrated `movement` object — send prescriptions only. */

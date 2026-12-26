@@ -28,7 +28,12 @@ export enum WorkoutFormat {
   Chipper = "chipper",
   /** Ladder -- ascending or descending rep scheme */
   Ladder = "ladder",
+  /** One cardio movement at a steady effort (e.g., a 45 minute Zone 2 run) */
+  Cardio = "cardio",
 }
+
+/** Effort band by share of max heart rate, 1 (very easy) to 5 (all out). */
+export type HeartRateZone = 1 | 2 | 3 | 4 | 5;
 
 /**
  * A single movement prescription within a workout.
@@ -53,6 +58,8 @@ export interface MovementPrescription {
   distance?: number;
   /** Duration in seconds (if applicable) */
   duration?: number;
+  /** Target Heart Rate Zone (Cardio only) */
+  heartRateZone?: HeartRateZone;
   /** Calories (if applicable) */
   calories?: number;
   /** Notes (e.g., "each arm", "unbroken") */
@@ -95,6 +102,8 @@ export enum ScoreType {
   Reps = "reps",
   Calories = "calories",
   Distance = "distance",
+  /** Time, distance and average heart rate together; never a race against the clock */
+  Cardio = "cardio",
   None = "none",
 }
 
@@ -107,6 +116,7 @@ export enum SessionBlockType {
   Strength = "strength",
   Metcon = "metcon",
   Accessory = "accessory",
+  Cardio = "cardio",
   CoolDown = "cool_down",
 }
 

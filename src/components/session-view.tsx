@@ -4,6 +4,8 @@ import { prescriptionLine, titleCase } from "@/lib/format";
 import type { SessionBlock, TrainingSession } from "@/lib/domain/models/workout";
 import { cn } from "@/lib/utils";
 
+const WORK_BLOCKS = new Set(["metcon", "strength", "cardio"]);
+
 /** Block strip for a built session — warm-up → work → cool-down. */
 export function SessionView({
   session,
@@ -31,7 +33,7 @@ export function SessionView({
             key={i}
             className={cn(
               "flex items-start gap-3 rounded-xl border px-3.5 py-2.5 max-md:flex-wrap max-md:justify-between max-md:gap-y-1",
-              block.type === "metcon" || block.type === "strength"
+              WORK_BLOCKS.has(block.type)
                 ? "border-primary/40 bg-primary/8"
                 : "border-border bg-app"
             )}
@@ -39,7 +41,7 @@ export function SessionView({
             <span
               className={cn(
                 "w-24 shrink-0 text-[11px] font-semibold uppercase tracking-[0.07em]",
-                block.type === "metcon" || block.type === "strength"
+                WORK_BLOCKS.has(block.type)
                   ? "text-primary"
                   : "text-subtle"
               )}

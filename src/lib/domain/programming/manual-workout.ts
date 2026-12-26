@@ -46,6 +46,8 @@ export function changeProgrammedWorkoutFormat(
       return { ...next, timeCap: 25, scoreType: ScoreType.Time };
     case WorkoutFormat.Ladder:
       return { ...next, timeCap: 15, scoreType: ScoreType.None };
+    case WorkoutFormat.Cardio:
+      return { ...next, scoreType: ScoreType.Cardio };
   }
 }
 

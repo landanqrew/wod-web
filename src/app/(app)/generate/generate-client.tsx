@@ -8,7 +8,14 @@ import { CalendarPlus, Check, Dices, Ellipsis, Layers, Pencil, RefreshCw, Save, 
 import { Card, PageHeader } from "@/components/ui/card";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
-import { ChipToggle, FieldRow, Input, Label, Select } from "@/components/ui/field";
+import { ChipToggle, FieldRow, Input, Label, Select, Toggle } from "@/components/ui/field";
+import {
+  CardioMovementSelect,
+  CardioSettingsFields,
+  MinutesInput,
+  ZoneSelect,
+  type CardioSettings,
+} from "@/components/cardio-fields";
 import { Pill } from "@/components/ui/pill";
 import { WorkoutCard } from "@/components/workout-card";
 import { SessionView } from "@/components/session-view";
@@ -22,6 +29,11 @@ import {
 } from "@/lib/actions/training";
 import { WorkoutFormat } from "@/lib/domain/models/workout";
 import type { TrainingSession, Workout } from "@/lib/domain/models/workout";
+import {
+  cardioMinutes,
+  DEFAULT_CARDIO_MINUTES,
+  DEFAULT_FINISHER_MINUTES,
+} from "@/lib/domain/cardio/cardio";
 import { DifficultyTier } from "@/lib/domain/models/movement";
 import { LoadType } from "@/lib/domain/models/movement";
 import type { MovementPrescription } from "@/lib/domain/models/workout";
@@ -33,6 +45,8 @@ import { formatLabel, TIER_LABELS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const FORMATS = Object.values(WorkoutFormat);
+// "Surprise me" means a WOD; cardio is something you choose.
+const SURPRISE_FORMATS = FORMATS.filter((format) => format !== WorkoutFormat.Cardio);
 const TIERS = Object.values(DifficultyTier);
 
 export function GenerateClient({
@@ -41,6 +55,7 @@ export function GenerateClient({
   defaultDuration,
   athleteSex,
   allowedMovementIds,
+  cardioMovementIds,
   optedOutCount,
 }: {
   benchmarks: Workout[];
@@ -48,6 +63,7 @@ export function GenerateClient({
   defaultDuration: number;
   athleteSex: Sex;
   allowedMovementIds: string[];
+  cardioMovementIds: string[];
   optedOutCount: number;
 }) {
   const router = useRouter();
@@ -55,14 +71,27 @@ export function GenerateClient({
   const [movementCount, setMovementCount] = React.useState(3);
   const [timeCap, setTimeCap] = React.useState(12);
   const [rounds, setRounds] = React.useState(5);
+  const [cardio, setCardio] = React.useState<CardioSettings>({
+    movementId: "",
+    minutes: DEFAULT_CARDIO_MINUTES,
+    zone: 2,
+  });
+  const [wantsFinisher, setWantsFinisher] = React.useState(false);
+  const [finisherSettings, setFinisherSettings] = React.useState<CardioSettings>({
+    movementId: "",
+    minutes: DEFAULT_FINISHER_MINUTES,
+    zone: 2,
+  });
   const [benchmarkId, setBenchmarkId] = React.useState("");
   const [pending, setPending] = React.useState(false);
 
   const [base, setBase] = React.useState<Workout | null>(null);
+  const [finisher, setFinisher] = React.useState<Workout | null>(null);
   const [tiers, setTiers] = React.useState<ScaledWorkout[] | null>(null);
   const [tier, setTier] = React.useState<DifficultyTier>(DifficultyTier.Rx);
   const [session, setSession] = React.useState<TrainingSession | null>(null);
   const [logging, setLogging] = React.useState(false);
+  const [loggingFinisher, setLoggingFinisher] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   // Phones only: once there's a workout, the settings fold away behind it.
@@ -81,10 +110,12 @@ export function GenerateClient({
     tiers?.find((t) => t.tier === tier)?.workout ??
     (tier === DifficultyTier.Rx ? base : null) ??
     base;
+  const isCardio = active?.format === WorkoutFormat.Cardio;
   const activeNotes = tiers?.find((t) => t.tier === tier)?.scalingNotes ?? [];
 
-  function reset(workout: Workout | null) {
+  function reset(workout: Workout, nextFinisher: Workout | null = null) {
     setBase(workout);
+    setFinisher(nextFinisher);
     setTiers(null);
     setTier(DifficultyTier.Rx);
     setSession(null);
@@ -142,6 +173,14 @@ export function GenerateClient({
           return;
         }
       }
+      if (format === WorkoutFormat.Cardio) {
+        reset(await generateWorkoutAction(cardioOptions(cardio)));
+        return;
+      }
+      const withFinisher = format === WorkoutFormat.Strength && wantsFinisher;
+      const nextFinisher = withFinisher
+        ? await generateWorkoutAction(cardioOptions(finisherSettings))
+        : null;
       const workout = await generateWorkoutAction({
         format,
         movementCount,
@@ -149,7 +188,7 @@ export function GenerateClient({
         rounds: needsRounds(format) ? rounds : undefined,
         emomMinutes: format === WorkoutFormat.EMOM ? timeCap : undefined,
       });
-      reset(workout);
+      reset(workout, nextFinisher);
     } catch {
       toast.error("Could not generate a workout with those constraints");
     } finally {
@@ -174,7 +213,10 @@ export function GenerateClient({
     if (!active) return;
     setPending(true);
     try {
-      const result = await buildSessionAction(stripped(active));
+      const result = await buildSessionAction(
+        stripped(active),
+        finisher ? stripped(finisher) : undefined,
+      );
       setSession(result.session);
       toast.success("Full session added below the workout");
     } catch {
@@ -200,6 +242,7 @@ export function GenerateClient({
         toast.success("Session saved");
       } else {
         await saveWorkoutAction(stripped(active));
+        if (finisher) await saveWorkoutAction(stripped(finisher));
         toast.success("Workout saved");
       }
       setSaved(true);
@@ -269,7 +312,7 @@ export function GenerateClient({
                 active={false}
                 onClick={() => {
                   setBenchmarkId("");
-                  setFormat(FORMATS[Math.floor(Math.random() * FORMATS.length)]);
+                  setFormat(SURPRISE_FORMATS[Math.floor(Math.random() * SURPRISE_FORMATS.length)]);
                 }}
               >
                 <span className="inline-flex items-center gap-1.5">
@@ -279,30 +322,55 @@ export function GenerateClient({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FieldRow label="Movements">
-              <Input
-                type="number"
-                min={1}
-                max={10}
-                className="font-mono"
-                value={movementCount}
-                onChange={(e) => setMovementCount(Number(e.target.value))}
-                disabled={!!benchmarkId}
+          {format === WorkoutFormat.Cardio && !benchmarkId ? (
+            <CardioSettingsFields
+              settings={cardio}
+              onChange={setCardio}
+              allowedIds={cardioMovementIds}
+            />
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <FieldRow label="Movements">
+                <Input
+                  type="number"
+                  min={1}
+                  max={10}
+                  className="font-mono"
+                  value={movementCount}
+                  onChange={(e) => setMovementCount(Number(e.target.value))}
+                  disabled={!!benchmarkId}
+                />
+              </FieldRow>
+              <FieldRow label={format === WorkoutFormat.EMOM ? "Minutes" : "Time cap"}>
+                <Input
+                  type="number"
+                  min={1}
+                  max={90}
+                  className="font-mono"
+                  value={timeCap}
+                  onChange={(e) => setTimeCap(Number(e.target.value))}
+                  disabled={!!benchmarkId || (!needsTimeCap(format) && format !== WorkoutFormat.EMOM)}
+                />
+              </FieldRow>
+            </div>
+          )}
+
+          {format === WorkoutFormat.Strength && !benchmarkId ? (
+            <div className="flex flex-col gap-3 rounded-xl border border-border p-3.5">
+              <Toggle
+                checked={wantsFinisher}
+                onChange={setWantsFinisher}
+                label="Add a cardio finisher"
               />
-            </FieldRow>
-            <FieldRow label={format === WorkoutFormat.EMOM ? "Minutes" : "Time cap"}>
-              <Input
-                type="number"
-                min={1}
-                max={90}
-                className="font-mono"
-                value={timeCap}
-                onChange={(e) => setTimeCap(Number(e.target.value))}
-                disabled={!!benchmarkId || (!needsTimeCap(format) && format !== WorkoutFormat.EMOM)}
-              />
-            </FieldRow>
-          </div>
+              {wantsFinisher ? (
+                <CardioSettingsFields
+                  settings={finisherSettings}
+                  onChange={setFinisherSettings}
+                  allowedIds={cardioMovementIds}
+                />
+              ) : null}
+            </div>
+          ) : null}
 
           {needsRounds(format) ? (
             <FieldRow label="Rounds">
@@ -411,6 +479,35 @@ export function GenerateClient({
                 renderMovement={
                   editing
                     ? (prescription, index) => {
+                        if (isCardio) {
+                          return (
+                            <div className="grid items-end gap-2 sm:grid-cols-[minmax(160px,1fr)_110px_130px]">
+                              <FieldRow label="Movement">
+                                <CardioMovementSelect
+                                  value={prescription.movementId}
+                                  onChange={(movementId) => replaceMovement(index, movementId)}
+                                  allowedIds={cardioMovementIds}
+                                />
+                              </FieldRow>
+                              <FieldRow label="Minutes">
+                                <MinutesInput
+                                  value={Math.round((prescription.duration ?? 0) / 60)}
+                                  onChange={(minutes) =>
+                                    updatePrescription(index, { duration: minutes * 60 })
+                                  }
+                                />
+                              </FieldRow>
+                              <FieldRow label="Heart rate zone">
+                                <ZoneSelect
+                                  value={prescription.heartRateZone}
+                                  onChange={(heartRateZone) =>
+                                    updatePrescription(index, { heartRateZone })
+                                  }
+                                />
+                              </FieldRow>
+                            </div>
+                          );
+                        }
                         const movement = getMovementOrThrow(prescription.movementId);
                         const usedIds = new Set(
                           active.movements
@@ -457,19 +554,21 @@ export function GenerateClient({
                   <>
                     <Button size="sm" onClick={() => setEditing((value) => !value)}>
                       {editing ? <Check size={14} /> : <Pencil size={14} />}
-                      {editing ? "Done editing" : "Edit movements"}
+                      {editing ? "Done editing" : isCardio ? "Edit" : "Edit movements"}
                     </Button>
                     <Button size="sm" onClick={generate} disabled={pending}>
                       <RefreshCw size={14} /> Regenerate
                     </Button>
-                    <Button
-                      size="sm"
-                      onClick={showTiers}
-                      disabled={pending || !!tiers}
-                      className="max-md:hidden"
-                    >
-                      <Layers size={14} /> Scaled versions
-                    </Button>
+                    {isCardio ? null : (
+                      <Button
+                        size="sm"
+                        onClick={showTiers}
+                        disabled={pending || !!tiers}
+                        className="max-md:hidden"
+                      >
+                        <Layers size={14} /> Scaled versions
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       onClick={buildFullSession}
@@ -493,6 +592,18 @@ export function GenerateClient({
                 }
               />
 
+              {finisher ? (
+                <WorkoutCard
+                  workout={finisher}
+                  headerRight={<Pill tone="neutral">Finisher</Pill>}
+                  footer={
+                    <Button size="sm" onClick={() => setLoggingFinisher(true)} className="ml-auto">
+                      Log finisher
+                    </Button>
+                  }
+                />
+              ) : null}
+
               {session ? <SessionView session={session} /> : null}
             </>
           )}
@@ -511,9 +622,11 @@ export function GenerateClient({
             </Button>
           </div>
           <BottomSheet open={moreOpen} onClose={closeMore} label="More actions">
-            <SheetAction onClick={showTiers} disabled={pending || !!tiers}>
-              <Layers size={18} /> Scaled versions
-            </SheetAction>
+            {isCardio ? null : (
+              <SheetAction onClick={showTiers} disabled={pending || !!tiers}>
+                <Layers size={18} /> Scaled versions
+              </SheetAction>
+            )}
             <SheetAction onClick={buildFullSession} disabled={pending || !!session}>
               <CalendarPlus size={18} /> Build full session
             </SheetAction>
@@ -531,6 +644,14 @@ export function GenerateClient({
           workout={active}
           persistWorkout={!saved}
           scalingTier={tiers ? tier : undefined}
+        />
+      ) : null}
+      {finisher ? (
+        <LogResultPane
+          open={loggingFinisher}
+          onClose={() => setLoggingFinisher(false)}
+          workout={finisher}
+          persistWorkout
         />
       ) : null}
     </>
@@ -620,8 +741,17 @@ function quantityLabel(loadType: LoadType): string {
   }
 }
 
+function cardioOptions({ movementId, minutes, zone }: CardioSettings) {
+  return {
+    format: WorkoutFormat.Cardio,
+    cardioMovementId: movementId || undefined,
+    cardioMinutes: minutes,
+    heartRateZone: zone,
+  };
+}
+
 function settingsSummary(workout: Workout): string {
-  const minutes = workout.timeCap ?? workout.emomMinutes;
+  const minutes = workout.timeCap ?? workout.emomMinutes ?? cardioMinutes(workout);
   return [
     workout.isBenchmark ? workout.name : formatLabel(workout.format),
     minutes ? `${minutes} min` : null,

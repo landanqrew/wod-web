@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { WorkoutFormat, ScoreType, SessionBlockType } from "@/lib/domain/models/workout";
+import { MAX_CARDIO_MINUTES } from "@/lib/domain/cardio/cardio";
 import { Sex, TrainingExperience } from "@/lib/domain/models/athlete";
 import { Equipment } from "@/lib/domain/models/equipment";
 import { Joint, Modality, MovementPattern, Muscle } from "@/lib/domain/models/body";
@@ -13,12 +14,15 @@ import {
 const enumOf = <T extends Record<string, string>>(e: T) =>
   z.enum(Object.values(e) as [string, ...string[]]);
 
+const heartRateZoneSchema = z.literal([1, 2, 3, 4, 5]);
+
 export const prescriptionSchema = z.object({
   movementId: z.string().min(1),
   reps: z.number().int().nonnegative().optional(),
   load: z.number().nonnegative().optional(),
   distance: z.number().nonnegative().optional(),
   duration: z.number().nonnegative().optional(),
+  heartRateZone: heartRateZoneSchema.optional(),
   calories: z.number().nonnegative().optional(),
   percentOfMax: z.number().int().min(30).max(100).optional(),
   notes: z.string().max(400).optional(),
@@ -86,6 +90,7 @@ const programmedFormatFields: Record<
   [WorkoutFormat.Strength]: ["rounds"],
   [WorkoutFormat.Chipper]: ["timeCap"],
   [WorkoutFormat.Ladder]: ["timeCap"],
+  [WorkoutFormat.Cardio]: [],
 };
 
 export const programmedWorkoutSchema = workoutSchema
@@ -142,6 +147,9 @@ export const generateOptionsSchema = z
     rounds: z.number().int().min(1).max(50).optional(),
     emomMinutes: z.number().int().min(1).max(90).optional(),
     excludeMovements: z.array(z.string()).optional(),
+    cardioMovementId: z.string().min(1).optional(),
+    cardioMinutes: z.number().int().min(1).max(MAX_CARDIO_MINUTES).optional(),
+    heartRateZone: heartRateZoneSchema.optional(),
   })
   .superRefine((options, context) => {
     const allowed = new Set(
@@ -210,6 +218,7 @@ export const logResultSchema = z.object({
   totalReps: z.number().int().nonnegative().max(100_000).optional(),
   totalCalories: z.number().int().nonnegative().max(10_000).optional(),
   totalDistance: z.number().int().nonnegative().max(200_000).optional(),
+  averageHeartRate: z.number().int().min(30).max(250).optional(),
   rpe: z.number().min(1).max(10).optional(),
   rx: z.boolean(),
   scalingTier: enumOf(DifficultyTier).optional(),

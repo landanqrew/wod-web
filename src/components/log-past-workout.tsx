@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus, Plus } from "lucide-react";
 import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@/components/log-fields";
+import { CardioEntryFields, CardioMovementSelect } from "@/components/cardio-fields";
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
 import { Button } from "@/components/ui/button";
 import { ChipToggle, FieldRow, Input, Label, Textarea } from "@/components/ui/field";
@@ -21,6 +22,11 @@ import {
   MAX_MOVEMENT_LINES,
   type MovementLine,
 } from "@/lib/domain/tracking/movement-lines";
+import {
+  cardioMovementResult,
+  createCardioEntry,
+  readCardioEntry,
+} from "@/lib/domain/tracking/cardio-entry";
 import { formatLabel } from "@/lib/format";
 import { PAST_WORKOUT_FORMATS, type PastWorkoutField } from "@/lib/training/past-workout";
 
@@ -31,6 +37,8 @@ const FIELD_LABELS: Record<PastWorkoutField, string> = {
   workInterval: "Work (sec)",
   restInterval: "Rest (sec)",
 };
+
+const DEFAULT_CARDIO_MOVEMENT = "run";
 
 const TABATA_DEFAULTS = { rounds: "8", workInterval: "20", restInterval: "10" };
 
@@ -55,13 +63,19 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
   const [answers, setAnswers] = React.useState<Partial<Record<PastWorkoutField, string>>>({});
   const [score, setScore] = React.useState<Record<string, string>>({});
   const [lines, setLines] = React.useState<MovementLine[]>([]);
+  const [cardioMovementId, setCardioMovementId] = React.useState(DEFAULT_CARDIO_MOVEMENT);
+  const [cardioEntry, setCardioEntry] = React.useState(() =>
+    createCardioEntry(DEFAULT_CARDIO_MOVEMENT),
+  );
   const [rpe, setRpe] = React.useState<number | undefined>();
   const [rx, setRx] = React.useState(true);
   const [tier, setTier] = React.useState<DifficultyTier>(DifficultyTier.Intermediate);
   const [notes, setNotes] = React.useState("");
 
   const { fields, scoreType } = PAST_WORKOUT_FORMATS[format];
-  const asksForScore = scoreType !== ScoreType.None && scoreType !== ScoreType.Load;
+  const isCardio = format === WorkoutFormat.Cardio;
+  const asksForScore =
+    !isCardio && scoreType !== ScoreType.None && scoreType !== ScoreType.Load;
   const scored = asksForScore ? scoreFields(scoreType, score) : {};
   const setsWhenBlank = impliedSets(format, {
     rounds: Number(answers.rounds),
@@ -73,17 +87,24 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
     setAnswers(next === WorkoutFormat.Tabata ? TABATA_DEFAULTS : {});
   }
 
+  function chooseCardioMovement(movementId: string) {
+    setCardioMovementId(movementId);
+    const { distanceUnit } = createCardioEntry(movementId);
+    setCardioEntry((prev) => ({ ...prev, distanceUnit }));
+  }
+
   async function save() {
     if (!date || date > today) {
       toast.error("Pick a date that isn't in the future");
       return;
     }
-    if (lines.length === 0) {
+    if (!isCardio && lines.length === 0) {
       toast.error("Add at least one movement");
       return;
     }
     setPending(true);
     try {
+      const cardioScore = isCardio ? readCardioEntry(cardioEntry) : undefined;
       const { result: _result, prs } = await logPastWorkoutAction({
         performedAt: performedAt(date),
         format,
@@ -91,10 +112,13 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           fields.map((field) => [field, answers[field] ? Number(answers[field]) : undefined]),
         ),
         ...scored,
-        movementResults: linesToResults(lines, rx, setsWhenBlank),
+        ...cardioScore,
+        movementResults: cardioScore
+          ? [cardioMovementResult(cardioMovementId, cardioScore)]
+          : linesToResults(lines, rx, setsWhenBlank),
         rpe,
-        rx,
-        scalingTier: rx ? undefined : tier,
+        rx: isCardio || rx,
+        scalingTier: isCardio || rx ? undefined : tier,
         notes: notes || undefined,
       });
       announceResult(prs, formatLabel(format));
@@ -171,18 +195,33 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           />
         ) : null}
 
-        <div className="flex flex-col gap-2">
-          <Label>Movements</Label>
-          <MovementLinesEditor lines={lines} onChange={setLines} impliedSets={setsWhenBlank} />
-          {lines.length < MAX_MOVEMENT_LINES ? (
-            <MovementPicker
-              onPick={(movementId) => setLines((prev) => [...prev, createMovementLine(movementId)])}
+        {isCardio ? (
+          <>
+            <FieldRow label="Movement">
+              <CardioMovementSelect value={cardioMovementId} onChange={chooseCardioMovement} />
+            </FieldRow>
+            <CardioEntryFields
+              movementId={cardioMovementId}
+              entry={cardioEntry}
+              onChange={setCardioEntry}
             />
-          ) : null}
-        </div>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <Label>Movements</Label>
+            <MovementLinesEditor lines={lines} onChange={setLines} impliedSets={setsWhenBlank} />
+            {lines.length < MAX_MOVEMENT_LINES ? (
+              <MovementPicker
+                onPick={(movementId) => setLines((prev) => [...prev, createMovementLine(movementId)])}
+              />
+            ) : null}
+          </div>
+        )}
 
         <RpePicker value={rpe} onChange={setRpe} />
-        <RxFields rx={rx} onRxChange={setRx} tier={tier} onTierChange={setTier} />
+        {isCardio ? null : (
+          <RxFields rx={rx} onRxChange={setRx} tier={tier} onTierChange={setTier} />
+        )}
 
         <FieldRow label="Notes">
           <Textarea

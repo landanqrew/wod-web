@@ -367,6 +367,7 @@ export const workoutResults = pgTable(
     totalReps: integer("total_reps"),
     totalCalories: integer("total_calories"),
     totalDistance: integer("total_distance"),
+    averageHeartRate: integer("average_heart_rate"),
     rpe: numeric("rpe", { precision: 3, scale: 1 }),
     rx: boolean("rx").notNull().default(false),
     scalingTier: text("scaling_tier"),

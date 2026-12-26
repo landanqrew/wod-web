@@ -167,6 +167,21 @@ The adaptation training targets — Strength, Power, Hypertrophy or Endurance �
 and the rep, percentage, set, rest and RIR ranges that come with it.
 _Avoid_: Goal, phase (a Phase *has* a Training Focus)
 
+**Cardio**:
+A Workout of one cardio Movement (run, bike, swim, row, walk) held at a steady
+effort for a set time. Logged as time, distance and average heart rate; pace is
+worked out from the first two. Never scored as a race, so it sets no records.
+_Avoid_: Endurance (a Training Focus: high-rep lifting), conditioning, metcon
+
+**Heart Rate Zone**:
+An effort band from 1 to 5, each a share of max heart rate. Zone 2 is 60–70%:
+easy enough to talk in full sentences. Written on a Cardio prescription.
+_Avoid_: Intensity, level
+
+**Finisher**:
+A Cardio workout done straight after a strength workout. Logged separately.
+_Avoid_: Cash-out, accessory
+
 **Phase**:
 A run of consecutive weeks with one Training Focus for the whole program. A
 Strength Phase lasts at most 3 weeks and is never directly followed by another.

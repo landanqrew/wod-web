@@ -1,7 +1,7 @@
 import { createMovementPrescription } from "@/lib/domain/prescription";
 import type { Sex } from "@/lib/domain/models/athlete";
 import type { Movement } from "@/lib/domain/models/movement";
-import type { MovementPrescription, Workout } from "@/lib/domain/models/workout";
+import { WorkoutFormat, type MovementPrescription, type Workout } from "@/lib/domain/models/workout";
 import { getMovement } from "@/lib/domain/movements";
 import { formatLabel } from "@/lib/format";
 
@@ -16,7 +16,12 @@ export function replaceWorkoutMovement(
   if (!current) return workout;
 
   const next = createMovementPrescription(replacement, workout.format, sex);
-  preserveCompatibleQuantity(current, next, replacement.loadType);
+  if (workout.format === WorkoutFormat.Cardio) {
+    next.duration = current.duration;
+    next.heartRateZone = current.heartRateZone;
+  } else {
+    preserveCompatibleQuantity(current, next, replacement.loadType);
+  }
   const defaultLoad =
     sex === "male" ? replacement.defaultLoadMale : replacement.defaultLoadFemale;
   if (next.load === undefined && defaultLoad !== undefined) next.load = defaultLoad;

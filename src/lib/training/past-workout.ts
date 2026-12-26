@@ -31,6 +31,7 @@ export const PAST_WORKOUT_FORMATS: Record<
   [WorkoutFormat.Strength]: { fields: [], scoreType: ScoreType.Load },
   [WorkoutFormat.Chipper]: { fields: ["timeCap"], scoreType: ScoreType.Time },
   [WorkoutFormat.Ladder]: { fields: ["timeCap"], scoreType: ScoreType.Time },
+  [WorkoutFormat.Cardio]: { fields: [], scoreType: ScoreType.Cardio },
 };
 
 /** Turn what the athlete typed in into a one-off Workout and the result logged against it. */

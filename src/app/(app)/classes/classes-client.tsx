@@ -33,6 +33,9 @@ import { formatLabel, formatScore, prescriptionLine } from "@/lib/format";
 import type { MuscleLoadAdvice } from "@/lib/domain/tracking/fatigue-tracker";
 import { LogResultPane } from "@/components/log-result-pane";
 
+// Cardio is for solo training for now.
+const CLASS_FORMATS = Object.values(WorkoutFormat).filter((format) => format !== WorkoutFormat.Cardio);
+const CLASS_SCORE_TYPES = Object.values(ScoreType).filter((type) => type !== ScoreType.Cardio);
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 type Draft = {
@@ -740,7 +743,7 @@ export function ClassesClient({
                   })
                 }
               >
-                {Object.values(WorkoutFormat).map((format) => (
+                {CLASS_FORMATS.map((format) => (
                   <option key={format} value={format}>
                     {formatLabel(format)}
                   </option>
@@ -760,7 +763,7 @@ export function ClassesClient({
                   })
                 }
               >
-                {Object.values(ScoreType).map((scoreType) => (
+                {CLASS_SCORE_TYPES.map((scoreType) => (
                   <option key={scoreType} value={scoreType}>
                     {formatLabel(scoreType)}
                   </option>

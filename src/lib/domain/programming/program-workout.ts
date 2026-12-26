@@ -4,13 +4,19 @@ import {
   type EquipmentInventory,
 } from "../models/equipment";
 import type { Movement } from "../models/movement";
-import { ScoreType, WorkoutFormat, type Workout } from "../models/workout";
+import {
+  ScoreType,
+  WorkoutFormat,
+  type HeartRateZone,
+  type Workout,
+} from "../models/workout";
 import { getAllMovements } from "../movements/library";
 import {
   createProgrammedMovementPrescription,
   STRENGTH_SETS,
 } from "../prescription";
 import { filterAllowedMovements } from "../scaling";
+import { isCardioMovement } from "../cardio/cardio";
 import { formatLabel } from "@/lib/format";
 
 export interface ProgrammingFloor {
@@ -34,6 +40,12 @@ export interface ProgramOptions {
   /** Explicit calorie prescription; useful for compatibility or coach intent. */
   calorieTarget?: number;
   excludeMovements?: string[];
+  /** Cardio only: the movement to do; any available one when omitted. */
+  cardioMovementId?: string;
+  /** Cardio only */
+  cardioMinutes?: number;
+  /** Cardio only */
+  heartRateZone?: HeartRateZone;
 }
 
 const FORMAT_DEFAULTS: Record<
@@ -70,6 +82,7 @@ const FORMAT_DEFAULTS: Record<
   [WorkoutFormat.Strength]: { movementCount: 1, rounds: STRENGTH_SETS },
   [WorkoutFormat.Chipper]: { movementCount: 6, timeCap: 25 },
   [WorkoutFormat.Ladder]: { movementCount: 2, timeCap: 15 },
+  [WorkoutFormat.Cardio]: { movementCount: 1 },
 };
 
 const TIME_CAP_FORMATS = new Set<WorkoutFormat>([
@@ -105,6 +118,12 @@ export function programWorkout(
     null,
     availableEquipment,
   ).filter((movement) => !movement.tags.includes("isolation"));
+  available = available.filter((movement) =>
+    options.format === WorkoutFormat.Cardio
+      ? isCardioMovement(movement) &&
+        (!options.cardioMovementId || movement.id === options.cardioMovementId)
+      : !movement.tags.includes("steady_cardio"),
+  );
 
   if (context.avoidedMuscles.size > 0) {
     available = available.filter((movement) =>
@@ -117,6 +136,10 @@ export function programWorkout(
   if (options.excludeMovements?.length) {
     const excluded = new Set(options.excludeMovements);
     available = available.filter((movement) => !excluded.has(movement.id));
+  }
+
+  if (options.format === WorkoutFormat.Cardio) {
+    return programCardio(available, options);
   }
 
   if (options.modalities?.length) {
@@ -177,6 +200,22 @@ export function programWorkout(
       workInterval,
       restInterval,
     }),
+  };
+}
+
+function programCardio(available: Movement[], options: ProgramOptions): Workout {
+  if (available.length === 0) throw new Error("No cardio movement is available");
+  const movement = available[Math.floor(Math.random() * available.length)];
+  const prescription = createProgrammedMovementPrescription(movement, options.format);
+  if (options.cardioMinutes) prescription.duration = options.cardioMinutes * 60;
+  if (options.heartRateZone) prescription.heartRateZone = options.heartRateZone;
+  return {
+    id: generateId(),
+    name: formatWorkoutName(options.format, [movement]),
+    format: options.format,
+    movements: [prescription],
+    scoreType: getScoreType(options.format),
+    isBenchmark: false,
   };
 }
 
@@ -287,6 +326,8 @@ function getScoreType(format: WorkoutFormat): ScoreType {
       return ScoreType.Load;
     case WorkoutFormat.Tabata:
       return ScoreType.Reps;
+    case WorkoutFormat.Cardio:
+      return ScoreType.Cardio;
     default:
       return ScoreType.None;
   }

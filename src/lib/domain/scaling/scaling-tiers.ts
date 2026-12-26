@@ -106,6 +106,7 @@ function findTieredMovement(
 
   for (const candidate of getAllMovements()) {
     if (candidate.id === movement.id) continue;
+    if (candidate.tags.includes("steady_cardio")) continue;
 
     const check = checkMovement(candidate, null, equipment);
     if (!check.allowed) continue;
@@ -194,6 +195,7 @@ function scalePrescription(
   if (prescription.distance !== undefined) scaled.distance = prescription.distance;
   if (prescription.duration !== undefined) scaled.duration = prescription.duration;
   if (prescription.calories !== undefined) scaled.calories = prescription.calories;
+  if (prescription.heartRateZone !== undefined) scaled.heartRateZone = prescription.heartRateZone;
   if (prescription.notes !== undefined) scaled.notes = prescription.notes;
 
   return {

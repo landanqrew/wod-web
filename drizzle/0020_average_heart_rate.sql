@@ -1,0 +1,1 @@
+ALTER TABLE "workout_results" ADD COLUMN "average_heart_rate" integer;

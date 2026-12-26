@@ -1,5 +1,10 @@
 import { Sex, type Athlete } from "../models/athlete";
-import type { MovementPrescription, Workout } from "../models/workout";
+import {
+  WorkoutFormat,
+  type MovementPrescription,
+  type Workout,
+} from "../models/workout";
+import { isCardioMovement } from "../cardio/cardio";
 import { getMovement } from "../movements/library";
 import { mergeConstraints } from "../scaling/constraint-engine";
 import { findSubstitution } from "../scaling/substitution";
@@ -119,6 +124,7 @@ export function personaliseWorkout(
       constraints,
       context.equipment,
       context.optedOutMovements,
+      workout.format === WorkoutFormat.Cardio ? isCardioMovement : undefined,
     );
     if (!result.replacement) {
       unresolved.push({
@@ -154,7 +160,10 @@ export function personaliseWorkout(
         }
       : { ...athletePrescription };
 
-    if (substituted) {
+    if (substituted && workout.format === WorkoutFormat.Cardio) {
+      personalised.duration = prescription.duration;
+      personalised.heartRateZone = prescription.heartRateZone;
+    } else if (substituted) {
       const originalUsesReps =
         movement.loadType === "bodyweight" || movement.loadType === "weighted";
       const replacementUsesReps =

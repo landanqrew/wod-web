@@ -1,7 +1,9 @@
 import { requireAthlete } from "@/lib/data/athlete";
 import { getBenchmarkWorkouts } from "@/lib/data/training";
 import { GenerateClient } from "./generate-client";
+import { getCardioMovements } from "@/lib/domain/cardio/cardio";
 import {
+  checkMovement,
   filterAllowedMovements,
   mergeConstraints,
 } from "@/lib/domain/scaling/constraint-engine";
@@ -18,6 +20,19 @@ export default async function GeneratePage() {
     athlete.equipment,
     athlete.optedOutMovements,
   ).map(({ id }) => id);
+
+  // Equipment is ignored here: choosing to swim says there is a pool.
+  const cardioMovementIds = getCardioMovements()
+    .filter(
+      (movement) =>
+        checkMovement(
+          movement,
+          constraints,
+          new Set(movement.equipment),
+          athlete.optedOutMovements,
+        ).allowed,
+    )
+    .map(({ id }) => id);
 
   const constraintNote = constraints
     ? [
@@ -55,6 +70,7 @@ export default async function GeneratePage() {
       defaultDuration={athlete.preferredDuration ?? 60}
       athleteSex={athlete.sex}
       allowedMovementIds={allowedMovementIds}
+      cardioMovementIds={cardioMovementIds}
       optedOutCount={athlete.optedOutMovements?.size ?? 0}
     />
   );

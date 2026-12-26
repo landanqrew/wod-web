@@ -141,6 +141,13 @@
       "when": 1798137433221,
       "tag": "0019_readable_workout_names",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798320936788,
+      "tag": "0020_average_heart_rate",
+      "breakpoints": true
     }
   ]
 }
