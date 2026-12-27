@@ -1,9 +1,10 @@
-import { requireAthlete } from "@/lib/data/athlete";
+import { requireAthleteToday } from "@/lib/data/athlete";
 import { AppShell } from "@/components/shell/app-shell";
+import { TimeZoneSync } from "@/components/shell/time-zone-sync";
 import { titleCase } from "@/lib/format";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const athlete = await requireAthlete();
+  const athlete = await requireAthleteToday();
   const meta = [
     `${athlete.equipment.size} equipment`,
     athlete.impediments.length
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppShell athleteName={athlete.name} athleteMeta={meta}>
+      <TimeZoneSync />
       {children}
     </AppShell>
   );

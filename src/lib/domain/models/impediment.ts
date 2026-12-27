@@ -109,6 +109,29 @@ export interface Impediment {
   constraints: MovementConstraint;
 }
 
+export type ImpedimentStatus = "active" | "upcoming" | "expired";
+
+type ImpedimentDates = Pick<Impediment, "startDate" | "endDate">;
+
+/** Both dates are inclusive, and compared as local YYYY-MM-DD dates. */
+export function impedimentStatusOn(
+  { startDate, endDate }: ImpedimentDates,
+  localDate: string,
+): ImpedimentStatus {
+  if (startDate > localDate) return "upcoming";
+  if (endDate !== undefined && endDate < localDate) return "expired";
+  return "active";
+}
+
+export function impedimentsActiveOn<T extends ImpedimentDates>(
+  impediments: readonly T[],
+  localDate: string,
+): T[] {
+  return impediments.filter(
+    (impediment) => impedimentStatusOn(impediment, localDate) === "active",
+  );
+}
+
 /**
  * Preset constraint builders for common impediments.
  * These provide sensible defaults that users can customize.

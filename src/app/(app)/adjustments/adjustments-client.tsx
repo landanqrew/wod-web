@@ -11,6 +11,7 @@ import {
   ImpedimentSeverity,
 } from "@/lib/domain/models/impediment";
 import type { ActiveLoadAdjustment } from "@/lib/training/load-adjustment";
+import { ImpedimentList, type ListedImpediment } from "./impediment-list";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { FieldRow, Input, Select, Textarea } from "@/components/ui/field";
@@ -19,9 +20,11 @@ import { localDateInTimeZone } from "@/lib/domain/scheduling/expand-class-schedu
 
 export function AdjustmentsClient({
   adjustments,
+  impediments,
   showImpedimentForm,
 }: {
   adjustments: ActiveLoadAdjustment[];
+  impediments: ListedImpediment[];
   showImpedimentForm: boolean;
 }) {
   const router = useRouter();
@@ -89,8 +92,8 @@ export function AdjustmentsClient({
   return (
     <>
       <PageHeader
-        title="Load Adjustments"
-        subtitle="Standing movement-specific load policies. Nothing increases automatically."
+        title="Adjustments"
+        subtitle="What holds your training back for now, and the loads you have chosen to lower."
         action={
           <Button onClick={() => setEditingImpediment(true)}>
             Record Impediment
@@ -182,6 +185,11 @@ export function AdjustmentsClient({
           </div>
         </Card>
       ) : null}
+      <ImpedimentList impediments={impediments} />
+      <h2 className="font-bold">Load Adjustments</h2>
+      <p className="mb-3 text-xs text-subtle">
+        Standing movement-specific load policies. Nothing increases automatically.
+      </p>
       {adjustments.length === 0 ? (
         <Card>
           <EmptyState

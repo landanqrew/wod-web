@@ -1,3 +1,4 @@
+import { impedimentsActiveOn } from "@/lib/domain/models/impediment";
 import { requireAthlete } from "@/lib/data/athlete";
 import { getClassesForGym, getUpcomingClassSessionsForAthlete } from "@/lib/data/gym-class";
 import { getGymMembers, getGymsForAthlete } from "@/lib/data/gym";
@@ -75,10 +76,7 @@ export default async function ClassesPage() {
   const movementOptionsBySession = Object.fromEntries(
     upcomingSessions.map((session) => {
       const floor = new Set(gyms.find(({ id }) => id === session.gymId)?.floor.map(({ equipment }) => equipment) ?? []);
-      const activeImpediments = athlete.impediments.filter(
-        ({ startDate, endDate }) =>
-          startDate <= session.localDate && (endDate === undefined || endDate >= session.localDate)
-      );
+      const activeImpediments = impedimentsActiveOn(athlete.impediments, session.localDate);
       const constraints = mergeConstraints(activeImpediments);
       const assignedMovementIds = new Set(
         assignedWorkoutsBySession[session.id]?.workout.movements.map(({ movementId }) => movementId) ?? []
