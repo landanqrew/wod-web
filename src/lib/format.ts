@@ -1,5 +1,5 @@
 import { ScoreType } from "@/lib/domain/models/workout";
-import type { WorkoutFormat } from "@/lib/domain/models/workout";
+import type { Workout, WorkoutFormat } from "@/lib/domain/models/workout";
 import type { MovementResult, WorkoutResult } from "@/lib/domain/models/workout-result";
 import type { MovementPrescription } from "@/lib/domain/models/workout";
 import { getMovement } from "@/lib/domain/movements/library";
@@ -84,6 +84,17 @@ export function formatPRValue(value: number, unit: string): string {
     default:
       return `${formatNumber(value)} ${unit}`;
   }
+}
+
+/** "4 × 4:00 on / 3:00 off", or nothing for a workout without intervals. */
+export function intervalLine({
+  rounds,
+  workInterval,
+  restInterval,
+}: Pick<Workout, "rounds" | "workInterval" | "restInterval">): string | undefined {
+  if (!workInterval) return undefined;
+  const repeats = rounds ? `${rounds} × ` : "";
+  return `${repeats}${formatInterval(workInterval)} on / ${formatInterval(restInterval ?? 0)} off`;
 }
 
 /** "21-15-9 Thruster @ 95 lb" style prescription line. */

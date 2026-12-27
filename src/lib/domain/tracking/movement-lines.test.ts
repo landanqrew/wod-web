@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { movementResultVolume } from "./movement-results";
 import { ScoreType, WorkoutFormat, type Workout } from "../models/workout";
 import {
   createMovementLine,
+  createPickedLine,
   duplicateLine,
   impliedSets,
   linesFromWorkout,
   linesToResults,
+  retimeLines,
 } from "./movement-lines";
 
 const workout = (overrides: Partial<Workout>): Workout => ({
@@ -99,5 +102,48 @@ describe("movement lines", () => {
   it("refuses an unreadable time instead of dropping it", () => {
     const line = { ...createMovementLine("plank"), amount: "a while" };
     expect(() => linesToResults([line], true)).toThrow(/m:ss/);
+  });
+
+  describe("lines prefilled from interval timing", () => {
+    const before = { rounds: 4, workInterval: 240 };
+    const after = { rounds: 5, workInterval: 180 };
+
+    it("follow a change of timing, whichever was chosen first", () => {
+      const row = createPickedLine("row", before);
+      expect(retimeLines([row], before, after)).toMatchObject([
+        { key: row.key, sets: "5", measure: "duration", amount: "3:00" },
+      ]);
+      const blank = createPickedLine("row");
+      expect(retimeLines([blank], undefined, before)).toMatchObject([{ sets: "4", amount: "4:00" }]);
+      expect(retimeLines([row], before, undefined)).toMatchObject([
+        { sets: "", measure: "calories", amount: "" },
+      ]);
+    });
+
+    it("survive the field being cleared while typing", () => {
+      const cleared = { ...before, workInterval: 0 };
+      const lines = retimeLines([createPickedLine("row", before)], before, cleared);
+      expect(retimeLines(lines, cleared, after)).toMatchObject([{ sets: "5", amount: "3:00" }]);
+    });
+
+    it("leave hand-edited lines and lifts alone", () => {
+      const lines = [
+        { ...createPickedLine("row", before), measure: "distance" as const, amount: "1100" },
+        createPickedLine("push_up", before),
+      ];
+      expect(retimeLines(lines, before, after)).toMatchObject([
+        { sets: "4", measure: "distance", amount: "1100" },
+        { sets: "", measure: "reps", amount: "" },
+      ]);
+    });
+  });
+
+  it("logs a timed lift by time without inventing volume", () => {
+    const line = createMovementLine("thruster", { duration: 240, load: 95 }, 4);
+    expect(line).toMatchObject({ measure: "duration", amount: "4:00", measures: ["reps", "duration"] });
+    const [result] = linesToResults([line], true);
+    expect(result).toMatchObject({ sets: 4, duration: 240, load: 95 });
+    expect(movementResultVolume(result)).toBe(0);
+    expect(movementResultVolume({ movementId: "farmers_carry", load: 50, sets: 2, duration: 30, rx: true })).toBe(100);
   });
 });

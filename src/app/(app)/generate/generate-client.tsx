@@ -98,11 +98,13 @@ export function GenerateClient({
 
   function chooseFormat(next: WorkoutFormat) {
     setBenchmarkId("");
+    if (next === format) return;
     setFormat(next);
     choosePreset(undefined);
   }
 
   function choosePreset(next: IntervalPreset | undefined) {
+    if (next === preset) return;
     setPreset(next);
     setIntervalTiming(intervalDefaults(next));
   }

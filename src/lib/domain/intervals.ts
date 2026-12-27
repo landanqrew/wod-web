@@ -3,6 +3,7 @@ import {
   type MovementPrescription,
   type Workout,
 } from "./models/workout";
+import { getMovement } from "./movements/library";
 
 export interface IntervalTiming {
   rounds: number;
@@ -71,7 +72,10 @@ export function isNorwegian4x4(
   );
 }
 
-/** Whether a line's only target is to keep going for the whole work interval. */
+/**
+ * Whether a line's only target is to keep going for the whole work interval.
+ * Holds like a plank are always timed, so a matching duration says nothing there.
+ */
 export function fillsWorkInterval(
   workout: Pick<Workout, "format" | "workInterval">,
   prescription: MovementPrescription,
@@ -82,7 +86,8 @@ export function fillsWorkInterval(
     prescription.duration === workout.workInterval &&
     prescription.reps === undefined &&
     prescription.distance === undefined &&
-    prescription.calories === undefined
+    prescription.calories === undefined &&
+    getMovement(prescription.movementId)?.loadType !== "duration"
   );
 }
 

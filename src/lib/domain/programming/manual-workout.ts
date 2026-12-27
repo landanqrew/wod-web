@@ -7,17 +7,25 @@ import {
   DEFAULT_INTERVAL,
   fillsWorkInterval,
   intervalMinutes,
+  isNorwegian4x4,
   NORWEGIAN_4X4,
   NORWEGIAN_4X4_DESCRIPTION,
 } from "../intervals";
 
 const UNTITLED = "Untitled workout";
+const NORWEGIAN_4X4_NAME = "Norwegian 4x4";
+
+/** Keep a name we filled in honest; one the Coach typed is left alone. */
+function withAutomaticName(workout: Workout): Workout {
+  if (workout.name !== UNTITLED && workout.name !== NORWEGIAN_4X4_NAME) return workout;
+  return { ...workout, name: isNorwegian4x4(workout) ? NORWEGIAN_4X4_NAME : UNTITLED };
+}
 
 export function changeProgrammedWorkoutFormat(
   workout: Workout,
   format: WorkoutFormat,
 ): Workout {
-  const next = { ...workout, format };
+  const next = withAutomaticName({ ...workout, format });
   delete next.timeCap;
   delete next.rounds;
   delete next.workInterval;
@@ -62,14 +70,13 @@ export function changeProgrammedWorkoutFormat(
 
 /** Fill a draft in as a Norwegian 4x4. A run, because every Gym can host one. */
 export function applyNorwegian4x4(workout: Workout): Workout {
-  return {
+  return withAutomaticName({
     ...changeProgrammedWorkoutFormat(workout, WorkoutFormat.Interval),
     ...NORWEGIAN_4X4,
-    name: workout.name === UNTITLED ? "Norwegian 4x4" : workout.name,
     movements: [{ movementId: "run", duration: NORWEGIAN_4X4.workInterval }],
     description: NORWEGIAN_4X4_DESCRIPTION,
     estimatedDuration: intervalMinutes(NORWEGIAN_4X4),
-  };
+  });
 }
 
 /** Change one timing field, keeping whole-interval efforts and the duration in step. */
@@ -85,11 +92,11 @@ export function updateProgrammedTiming(
   if (!isTimed) return next;
 
   const { rounds = 1, workInterval = 0, restInterval = 0 } = next;
-  return {
+  return withAutomaticName({
     ...next,
     movements: next.movements.map((line) => ({ ...line, duration: workInterval })),
     estimatedDuration: intervalMinutes({ rounds, workInterval, restInterval }),
-  };
+  });
 }
 
 export function createManualProgrammedWorkout(): Workout {

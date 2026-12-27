@@ -12,14 +12,15 @@ import { ChipToggle, FieldRow, Input, Label, Textarea } from "@/components/ui/fi
 import { SidePane } from "@/components/ui/side-pane";
 import { logPastWorkoutAction } from "@/lib/actions/training";
 import { DifficultyTier } from "@/lib/domain/models/movement";
-import { intervalDefaults, IntervalPreset, isSustainedCardio } from "@/lib/domain/intervals";
+import { intervalDefaults, type IntervalPreset } from "@/lib/domain/intervals";
 import { ScoreType, WorkoutFormat } from "@/lib/domain/models/workout";
 import { getAllMovements } from "@/lib/domain/movements/library";
 import {
-  createMovementLine,
+  createPickedLine,
   impliedSets,
   LineError,
   linesToResults,
+  retimeLines,
   MAX_MOVEMENT_LINES,
   type MovementLine,
 } from "@/lib/domain/tracking/movement-lines";
@@ -35,6 +36,14 @@ const FIELD_LABELS: Record<PastWorkoutField, string> = {
 };
 
 const TABATA_DEFAULTS = { rounds: "8", workInterval: "20", restInterval: "10" };
+
+/** Only a preset says how each movement is done; custom intervals are left blank. */
+function prefillTiming(
+  preset: IntervalPreset | undefined,
+  { rounds, workInterval }: Partial<Record<PastWorkoutField, string>>,
+) {
+  return preset ? { rounds: Number(rounds), workInterval: Number(workInterval) } : undefined;
+}
 
 export function LogPastWorkoutButton() {
   const [open, setOpen] = React.useState(false);
@@ -72,30 +81,37 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
     roundsCompleted: scored.roundsCompleted,
   });
 
+  /** Change what the timing depends on, bringing prefilled lines along. */
+  function changeTiming(
+    nextPreset: IntervalPreset | undefined,
+    nextAnswers: Partial<Record<PastWorkoutField, string>>,
+  ) {
+    setPreset(nextPreset);
+    setAnswers(nextAnswers);
+    setLines((prev) =>
+      retimeLines(prev, prefillTiming(preset, answers), prefillTiming(nextPreset, nextAnswers)),
+    );
+  }
+
   function chooseFormat(next: WorkoutFormat) {
+    if (next === format) return;
     setFormat(next);
-    setPreset(undefined);
-    setAnswers(next === WorkoutFormat.Tabata ? TABATA_DEFAULTS : {});
+    changeTiming(undefined, next === WorkoutFormat.Tabata ? TABATA_DEFAULTS : {});
   }
 
   function choosePreset(next: IntervalPreset | undefined) {
-    setPreset(next);
-    if (!next) return setAnswers({});
+    if (next === preset) return;
     const { rounds, workInterval, restInterval } = intervalDefaults(next);
-    setAnswers({
-      rounds: String(rounds),
-      workInterval: String(workInterval),
-      restInterval: String(restInterval),
-    });
-  }
-
-  function addMovement(movementId: string) {
-    const duration = Number(answers.workInterval);
-    const line =
-      preset && duration && isSustainedCardio(movementId)
-        ? createMovementLine(movementId, { duration }, Number(answers.rounds))
-        : createMovementLine(movementId);
-    setLines((prev) => [...prev, line]);
+    changeTiming(
+      next,
+      next
+        ? {
+            rounds: String(rounds),
+            workInterval: String(workInterval),
+            restInterval: String(restInterval),
+          }
+        : {},
+    );
   }
 
   async function save() {
@@ -184,7 +200,7 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
                   inputMode="numeric"
                   min={field === "restInterval" ? 0 : 1}
                   value={answers[field] ?? ""}
-                  onChange={(e) => setAnswers((prev) => ({ ...prev, [field]: e.target.value }))}
+                  onChange={(e) => changeTiming(preset, { ...answers, [field]: e.target.value })}
                   className="font-mono"
                 />
               </FieldRow>
@@ -206,7 +222,12 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           <MovementLinesEditor lines={lines} onChange={setLines} impliedSets={setsWhenBlank} />
           {lines.length < MAX_MOVEMENT_LINES ? (
             <MovementPicker
-              onPick={addMovement}
+              onPick={(movementId) =>
+                setLines((prev) => [
+                  ...prev,
+                  createPickedLine(movementId, prefillTiming(preset, answers)),
+                ])
+              }
             />
           ) : null}
         </div>

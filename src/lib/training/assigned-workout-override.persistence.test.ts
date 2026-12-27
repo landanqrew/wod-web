@@ -13,6 +13,7 @@ import { ScoreType, WorkoutFormat, type Workout } from "../domain/models/workout
 import {
   applyNorwegian4x4,
   createManualProgrammedWorkout,
+  updateProgrammedTiming,
 } from "../domain/programming/manual-workout";
 import { newId } from "../ids";
 import { createGymForOwner, grantGymMembership } from "./gym";
@@ -270,5 +271,20 @@ describe("Assigned Workout overrides and reconciliation", () => {
     const assigned = await getAssignedWorkoutForAthlete(session.id, ownerAthleteId);
     expect(assigned?.workout.movements[0]).toMatchObject({ movementId: "burpee", duration: 240 });
     expect(assigned?.workout.movements[0].reps).toBeUndefined();
+
+    await updateProgrammedWorkoutForSession(
+      session.id,
+      ownerAthleteId,
+      updateProgrammedTiming(
+        applyNorwegian4x4(createManualProgrammedWorkout()),
+        "workInterval",
+        180,
+      ),
+    );
+    const updated = await getAssignedWorkoutForAthlete(session.id, ownerAthleteId);
+    expect(updated?.workout).toMatchObject({
+      workInterval: 180,
+      movements: [{ movementId: "burpee", duration: 180 }],
+    });
   });
 });

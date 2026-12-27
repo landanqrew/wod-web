@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { formatScore, prescriptionLine } from "@/lib/format";
+import { formatScore, intervalLine, prescriptionLine } from "@/lib/format";
 import { buildPastWorkoutLog } from "@/lib/training/past-workout";
 import {
   generateOptionsSchema,
+  pastWorkoutSchema,
   programmedWorkoutSchema,
   type PastWorkoutInput,
 } from "@/lib/validation";
 import { IntervalPreset, isSustainedCardio, NORWEGIAN_4X4_DESCRIPTION } from "./intervals";
 import { replaceWorkoutMovement } from "./generator/edit-workout";
-import { Sex } from "./models/athlete";
+import { generateWorkout } from "./generator/workout-generator";
+import { createAthlete, Sex } from "./models/athlete";
 import { Equipment } from "./models/equipment";
 import { ScoreType, WorkoutFormat, type Workout } from "./models/workout";
 import type { WorkoutResult } from "./models/workout-result";
@@ -135,6 +137,33 @@ describe("replacing a timed effort", () => {
   });
 });
 
+it("treats a plank as a hold, not an effort that fills the interval", () => {
+  const plank = { ...rowing, workInterval: 30, movements: [{ movementId: "plank", duration: 30 }] };
+  const edited = replaceWorkoutMovement(plank, 0, getMovementOrThrow("burpee"), Sex.Male);
+  expect(edited.movements[0]).toMatchObject({ reps: 10 });
+  expect(edited.movements[0].duration).toBeUndefined();
+  expect(updateProgrammedTiming(plank, "workInterval", 60).movements[0].duration).toBe(30);
+});
+
+it("shows heart-rate guidance only while the timed effort is cardio", () => {
+  const lift = replaceWorkoutMovement(rowing, 0, getMovementOrThrow("thruster"), Sex.Male);
+  expect(lift.description).toBeUndefined();
+  const cardio = replaceWorkoutMovement(lift, 0, getMovementOrThrow("run"), Sex.Male);
+  expect(cardio.description).toBe(NORWEGIAN_4X4_DESCRIPTION);
+});
+
+it("respects opt-outs and equipment in solo generation", () => {
+  const athlete = {
+    ...createAthlete("a", "A", Sex.Male, []),
+    equipment: new Set([Equipment.None, Equipment.Rower]),
+    optedOutMovements: new Set(["run"]),
+  };
+  expect(generateWorkout(athlete, NORWEGIAN).movements[0]).toMatchObject({
+    movementId: "row",
+    duration: 240,
+  });
+});
+
 describe("a Coach's draft", () => {
   it("fills in a server-valid 4x4 without renaming a named workout", () => {
     expect(programmedWorkoutSchema.safeParse(rowing).success).toBe(true);
@@ -147,6 +176,14 @@ describe("a Coach's draft", () => {
       movements: [{ movementId: "row", duration: 180 }],
       estimatedDuration: 24,
     });
+  });
+
+  it("keeps its automatic name only while it is a 4x4", () => {
+    const five = updateProgrammedTiming(rowing, "rounds", 5);
+    expect(five.name).toBe("Untitled workout");
+    expect(updateProgrammedTiming(five, "rounds", 4).name).toBe("Norwegian 4x4");
+    expect(changeProgrammedWorkoutFormat(rowing, WorkoutFormat.AMRAP).name).toBe("Untitled workout");
+    expect(updateProgrammedTiming({ ...rowing, name: "Engine" }, "rounds", 5).name).toBe("Engine");
   });
 
   it("drops the 4x4 guidance when the format changes", () => {
@@ -186,6 +223,25 @@ describe("logging a 4x4", () => {
     const log = buildPastWorkoutLog({ ...past, intervalPreset: undefined, workInterval: 60 }, "wod_past");
     expect(log.scoreType).toBe(ScoreType.Reps);
   });
+});
+
+it("accepts a past effort longer than an hour", () => {
+  expect(
+    pastWorkoutSchema.safeParse({
+      performedAt: "2026-06-09T12:00:00.000Z",
+      format: WorkoutFormat.Interval,
+      rounds: 1,
+      workInterval: 5400,
+      restInterval: 0,
+      rx: true,
+      movementResults: [{ movementId: "run", duration: 5400, rx: true }],
+    }).success,
+  ).toBe(true);
+});
+
+it("writes interval timing on one line", () => {
+  expect(intervalLine(rowing)).toBe("4 × 4:00 on / 3:00 off");
+  expect(intervalLine({ rounds: 5 })).toBeUndefined();
 });
 
 it("writes long efforts as minutes", () => {

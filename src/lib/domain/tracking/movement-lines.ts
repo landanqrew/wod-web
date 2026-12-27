@@ -1,5 +1,5 @@
 import { formatSeconds, parseClock } from "@/lib/format";
-import { fillsWorkInterval } from "../intervals";
+import { fillsWorkInterval, isSustainedCardio, type IntervalTiming } from "../intervals";
 import { Modality } from "../models/body";
 import { LoadType, type Movement } from "../models/movement";
 import { WorkoutFormat, type MovementPrescription, type Workout } from "../models/workout";
@@ -16,6 +16,8 @@ export interface MovementLine {
   movementId: string;
   sets: string;
   measure: Measure;
+  /** What this line can be counted in. */
+  measures: Measure[];
   amount: string;
   load: string;
   takesLoad: boolean;
@@ -47,12 +49,15 @@ export function createMovementLine(
 ): MovementLine {
   const movement = getMovement(movementId);
   const measures = measuresFor(movement);
+  const isTimed = prescription.duration !== undefined && prescription.reps === undefined;
+  if (isTimed && !measures.includes("duration")) measures.push("duration");
   const measure = measures.find((option) => prescription[option]) ?? measures[0];
   return {
     key: nextKey(),
     movementId,
     sets: sets ? String(sets) : "",
     measure,
+    measures,
     amount: formatAmount(measure, prescription[measure]),
     load: prescription.load ? String(prescription.load) : "",
     takesLoad:
@@ -60,6 +65,30 @@ export function createMovementLine(
       movement?.modality === Modality.Strongman ||
       !!prescription.load,
   };
+}
+
+type PrefillTiming = Pick<IntervalTiming, "rounds" | "workInterval">;
+
+/** A line for a movement just picked: cardio in a timed session starts filled in. */
+export function createPickedLine(movementId: string, timing?: PrefillTiming): MovementLine {
+  return timing && isSustainedCardio(movementId)
+    ? createMovementLine(movementId, { duration: timing.workInterval }, timing.rounds)
+    : createMovementLine(movementId);
+}
+
+/** Follow a change of timing on lines still as we filled them in; edited ones stay. */
+export function retimeLines(
+  lines: MovementLine[],
+  previous: PrefillTiming | undefined,
+  next: PrefillTiming | undefined,
+): MovementLine[] {
+  return lines.map((line) => {
+    const untouched = createPickedLine(line.movementId, previous);
+    const isUntouched = (["sets", "measure", "amount", "load"] as const).every(
+      (field) => line[field] === untouched[field],
+    );
+    return isUntouched ? { ...createPickedLine(line.movementId, next), key: line.key } : line;
+  });
 }
 
 /** Start a log from what was prescribed. */

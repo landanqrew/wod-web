@@ -22,7 +22,7 @@ import {
   ATHLETE_OVERRIDE_WARNING_PREFIX,
   type PersonalisationChange,
 } from "../domain/personalisation";
-import { keepTimedEffort } from "../domain/intervals";
+import { fillsWorkInterval, keepTimedEffort } from "../domain/intervals";
 import { createMovementPrescription } from "../domain/prescription";
 import { checkMovement, mergeConstraints } from "../domain/scaling/constraint-engine";
 import { assignedWorkoutOverrideSchema } from "../validation";
@@ -217,6 +217,9 @@ export async function overrideAssignedWorkoutForAthlete(
     if (movementChanged) {
       for (const field of PRESCRIPTION_FIELDS.slice(1)) {
         if (prescription[field] !== undefined) provenance[field] = "overridden";
+      }
+      if (fillsWorkInterval(assigned.workout, current)) {
+        provenance.duration = currentProvenance.duration;
       }
     }
     const allowedFields = allowedOverrideFields(target.loadType);

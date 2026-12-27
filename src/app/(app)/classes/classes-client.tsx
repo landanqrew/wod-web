@@ -34,7 +34,7 @@ import {
   updateProgrammedTiming,
 } from "@/lib/domain/programming/manual-workout";
 import type { WeeklyClassTime } from "@/lib/domain/scheduling/expand-class-schedule";
-import { formatLabel, formatScore, prescriptionLine } from "@/lib/format";
+import { formatLabel, formatScore, intervalLine, prescriptionLine } from "@/lib/format";
 import type { MuscleLoadAdvice } from "@/lib/domain/tracking/fatigue-tracker";
 import { LogResultPane } from "@/components/log-result-pane";
 
@@ -840,8 +840,10 @@ export function ClassesClient({
                 <Input
                   type="number"
                   min={1}
-                  value={programmingDraft.workout.workInterval}
-                  onChange={(event) => updateProgrammingNumber("workInterval", Number(event.target.value))}
+                  key={programmingDraft.workout.workInterval}
+                  defaultValue={programmingDraft.workout.workInterval}
+                  // On blur: half-typed values must not reach the movements' durations.
+                  onBlur={(event) => updateProgrammingNumber("workInterval", Number(event.target.value))}
                 />
               </FieldRow>
             ) : null}
@@ -983,6 +985,7 @@ export function ClassesClient({
               {programmedWorkoutsBySession[session.id] ? (
                 <div className="rounded-xl border border-border bg-app p-3">
                   <p className="text-sm font-semibold">{programmedWorkoutsBySession[session.id]?.name}</p>
+                  <IntervalLine workout={programmedWorkoutsBySession[session.id]} />
                   <p className="mt-1 text-xs text-subtle">
                     {programmedWorkoutsBySession[session.id]?.movements.map(prescriptionLine).join(" · ")}
                   </p>
@@ -991,6 +994,7 @@ export function ClassesClient({
               {assignedWorkoutsBySession[session.id] ? (
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
                   <p className="text-sm font-semibold">Your Assigned Workout</p>
+                  <IntervalLine workout={assignedWorkoutsBySession[session.id]?.workout} />
                   <div className="mt-2 space-y-2">
                     {assignedWorkoutsBySession[session.id]?.workout.movements.map((prescription, movementIndex) => (
                       <div
@@ -1242,4 +1246,9 @@ export function ClassesClient({
 
 function sessionHasStarted(startsAt: Date): boolean {
   return startsAt <= new Date();
+}
+
+function IntervalLine({ workout }: { workout: Workout | null | undefined }) {
+  const line = workout && intervalLine(workout);
+  return line ? <p className="mt-1 text-xs font-medium">{line}</p> : null;
 }
