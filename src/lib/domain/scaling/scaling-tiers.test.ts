@@ -7,7 +7,15 @@ import { EQUIPMENT_PRESETS } from "../models/equipment";
 import { DifficultyTier } from "../models/movement";
 import { WorkoutFormat, ScoreType } from "../models/workout";
 import type { Workout } from "../models/workout";
-import { getMovementOrThrow } from "../movements/library";
+import { getAllMovements, getMovementOrThrow } from "../movements/library";
+import { Joint, Modality } from "../models/body";
+import {
+  buildInjuryConstraints,
+  ImpedimentCategory,
+  ImpedimentSeverity,
+} from "../models/impediment";
+import { checkMovement, mergeConstraints } from "./constraint-engine";
+import { isLoadedStrength } from "../strength/strength-movements";
 
 function makeTestWorkout(): Workout {
   const backSquat = getMovementOrThrow("back_squat");
@@ -35,7 +43,7 @@ describe("scaleWorkoutToTier", () => {
     const scaled = scaleWorkoutToTier(
       workout,
       DifficultyTier.Rx,
-      EQUIPMENT_PRESETS.fullGym
+      { equipment: EQUIPMENT_PRESETS.fullGym }
     );
 
     expect(scaled.tier).toBe(DifficultyTier.Rx);
@@ -50,7 +58,7 @@ describe("scaleWorkoutToTier", () => {
     const scaled = scaleWorkoutToTier(
       workout,
       DifficultyTier.Beginner,
-      EQUIPMENT_PRESETS.fullGym
+      { equipment: EQUIPMENT_PRESETS.fullGym }
     );
 
     expect(scaled.tier).toBe(DifficultyTier.Beginner);
@@ -78,7 +86,7 @@ describe("scaleWorkoutToTier", () => {
     const scaled = scaleWorkoutToTier(
       workout,
       DifficultyTier.Beginner,
-      EQUIPMENT_PRESETS.fullGym
+      { equipment: EQUIPMENT_PRESETS.fullGym }
     );
 
     // muscle_up_bar is Rx+ difficulty -- should be swapped for a beginner pull movement
@@ -97,7 +105,7 @@ describe("scaleWorkoutToTier", () => {
     const scaled = scaleWorkoutToTier(
       workout,
       DifficultyTier.Beginner,
-      EQUIPMENT_PRESETS.fullGym
+      { equipment: EQUIPMENT_PRESETS.fullGym }
     );
 
     // Run distance should not change
@@ -110,7 +118,7 @@ describe("scaleWorkoutToTier", () => {
     const scaled = scaleWorkoutToTier(
       workout,
       DifficultyTier.Intermediate,
-      EQUIPMENT_PRESETS.fullGym
+      { equipment: EQUIPMENT_PRESETS.fullGym }
     );
     expect(scaled.workout.name).toContain("Intermediate");
   });
@@ -120,7 +128,7 @@ describe("scaleWorkoutToTier", () => {
     const scaled = scaleWorkoutToTier(
       workout,
       DifficultyTier.Beginner,
-      EQUIPMENT_PRESETS.fullGym
+      { equipment: EQUIPMENT_PRESETS.fullGym }
     );
 
     expect(scaled.scalingNotes).toHaveLength(3);
@@ -133,7 +141,7 @@ describe("scaleWorkoutToTier", () => {
     const scaled = scaleWorkoutToTier(
       workout,
       DifficultyTier.RxPlus,
-      EQUIPMENT_PRESETS.fullGym
+      { equipment: EQUIPMENT_PRESETS.fullGym }
     );
 
     // Load should be 110% of 225 = ~248
@@ -146,7 +154,7 @@ describe("scaleWorkoutToTier", () => {
 describe("generateAllScalingTiers", () => {
   it("generates 5 tiers", () => {
     const workout = makeTestWorkout();
-    const tiers = generateAllScalingTiers(workout, EQUIPMENT_PRESETS.fullGym);
+    const tiers = generateAllScalingTiers(workout, { equipment: EQUIPMENT_PRESETS.fullGym });
 
     expect(tiers).toHaveLength(5);
     expect(tiers.map((t) => t.tier)).toEqual([
@@ -160,11 +168,97 @@ describe("generateAllScalingTiers", () => {
 
   it("has increasing loads across tiers for weighted movements", () => {
     const workout = makeTestWorkout();
-    const tiers = generateAllScalingTiers(workout, EQUIPMENT_PRESETS.fullGym);
+    const tiers = generateAllScalingTiers(workout, { equipment: EQUIPMENT_PRESETS.fullGym });
 
     const loads = tiers.map((t) => t.workout.movements[0].load!);
     for (let i = 1; i < loads.length; i++) {
       expect(loads[i]).toBeGreaterThanOrEqual(loads[i - 1]);
     }
+  });
+});
+
+describe("Strength tiers", () => {
+  const limits = { equipment: EQUIPMENT_PRESETS.fullGym };
+
+  function strengthWorkout(...lifts: [id: string, load: number][]): Workout {
+    return {
+      ...makeTestWorkout(),
+      format: WorkoutFormat.Strength,
+      movements: lifts.map(([movementId, load]) => ({
+        movementId,
+        movement: getMovementOrThrow(movementId),
+        reps: 5,
+        load,
+      })),
+    };
+  }
+
+  it("keeps every loaded lift as weightlifting at every tier", () => {
+    for (const { id } of getAllMovements().filter(isLoadedStrength)) {
+      for (const { workout } of generateAllScalingTiers(strengthWorkout([id, 100]), limits)) {
+        expect(workout.movements[0].movement?.modality).toBe(Modality.Weightlifting);
+      }
+    }
+  });
+
+  it("converts the load when it swaps to a different lift", () => {
+    const { workout } = scaleWorkoutToTier(
+      strengthWorkout(["back_squat", 200]),
+      DifficultyTier.Beginner,
+      limits,
+    );
+    // A goblet squat is about 30% of a back squat, then 45% for the tier.
+    expect(workout.movements[0].movementId).toBe("goblet_squat");
+    expect(workout.movements[0].load).toBeGreaterThan(20);
+    expect(workout.movements[0].load).toBeLessThan(35);
+  });
+
+  it("keeps the lift and lowers the load when nothing easier is available", () => {
+    const { workout } = scaleWorkoutToTier(
+      strengthWorkout(["back_squat", 200]),
+      DifficultyTier.Beginner,
+      {
+        ...limits,
+        optedOut: new Set(
+          getAllMovements()
+            .map(({ id }) => id)
+            .filter((id) => id !== "back_squat"),
+        ),
+      },
+    );
+    expect(workout.movements[0]).toMatchObject({ movementId: "back_squat", load: 90 });
+  });
+
+  it("never repeats a lift", () => {
+    const { workout } = scaleWorkoutToTier(
+      strengthWorkout(["back_squat", 200], ["front_squat", 150], ["goblet_squat", 50]),
+      DifficultyTier.Beginner,
+      limits,
+    );
+    expect(new Set(workout.movements.map(({ movementId }) => movementId)).size).toBe(3);
+  });
+
+  it("respects Impediments when it swaps", () => {
+    const severity = ImpedimentSeverity.Moderate;
+    const affected = { muscles: [], joints: [Joint.Shoulders] };
+    const constraints = mergeConstraints([
+      {
+        id: "shoulder",
+        category: ImpedimentCategory.AcuteInjury,
+        severity,
+        affectedMuscles: affected.muscles,
+        affectedJoints: affected.joints,
+        description: "",
+        startDate: "2026-01-01",
+        constraints: buildInjuryConstraints(affected, severity),
+      },
+    ]);
+    const { workout } = scaleWorkoutToTier(
+      strengthWorkout(["hip_thrust", 200]),
+      DifficultyTier.Beginner,
+      { ...limits, constraints },
+    );
+    const { movement } = workout.movements[0];
+    expect(checkMovement(movement!, constraints, limits.equipment).allowed).toBe(true);
   });
 });

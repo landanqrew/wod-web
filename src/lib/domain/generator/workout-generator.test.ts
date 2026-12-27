@@ -273,3 +273,33 @@ describe("generateWorkout with Movement Opt-Outs", () => {
     }
   });
 });
+
+describe("generateWorkout: Strength with an Impediment", () => {
+  it("stays weightlifting with a moderate shoulder Impediment on a full gym floor", () => {
+    const affected = { muscles: [], joints: [Joint.Shoulders] };
+    const athlete = createAthlete("test", "Test", Sex.Male, [...EQUIPMENT_PRESETS.fullGym]);
+    athlete.impediments = [
+      {
+        id: "shoulder",
+        category: ImpedimentCategory.AcuteInjury,
+        severity: ImpedimentSeverity.Moderate,
+        affectedMuscles: affected.muscles,
+        affectedJoints: affected.joints,
+        description: "",
+        startDate: "2026-01-01",
+        constraints: buildInjuryConstraints(affected, ImpedimentSeverity.Moderate),
+      },
+    ];
+
+    for (let run = 0; run < 30; run += 1) {
+      const { movements } = generateWorkout(athlete, {
+        format: WorkoutFormat.Strength,
+        movementCount: 3,
+      });
+      expect(movements.length).toBeGreaterThan(0);
+      for (const { movement } of movements) {
+        expect(movement?.modality).toBe(Modality.Weightlifting);
+      }
+    }
+  });
+});

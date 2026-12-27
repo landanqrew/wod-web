@@ -18,6 +18,7 @@ import { generateOptionsSchema, saveSessionSchema, workoutSchema } from "@/lib/v
 import { generateWorkout } from "@/lib/domain/generator/workout-generator";
 import type { GenerateOptions } from "@/lib/domain/generator/workout-generator";
 import { buildSession } from "@/lib/domain/generator/session-builder";
+import { mergeConstraints } from "@/lib/domain/scaling/constraint-engine";
 import { generateAllScalingTiers } from "@/lib/domain/scaling/scaling-tiers";
 import type { ScaledWorkout } from "@/lib/domain/scaling/scaling-tiers";
 import type { Workout, TrainingSession, SessionBlock } from "@/lib/domain/models/workout";
@@ -33,9 +34,13 @@ export async function generateWorkoutAction(raw: unknown): Promise<Workout> {
 }
 
 export async function scaleWorkoutAction(raw: unknown): Promise<ScaledWorkout[]> {
-  const athlete = await requireAthlete();
+  const athlete = await requireAthleteToday();
   const workout = workoutSchema.parse(raw) as Workout;
-  return generateAllScalingTiers(workout, athlete.equipment).map((tier) => ({
+  return generateAllScalingTiers(workout, {
+    equipment: athlete.equipment,
+    constraints: mergeConstraints(athlete.impediments),
+    optedOut: athlete.optedOutMovements,
+  }).map((tier) => ({
     ...tier,
     workout: hydrateWorkout(tier.workout),
   }));
