@@ -284,4 +284,46 @@ describe("Assigned Workout reconciliation", () => {
       "unavailable under current constraints",
     );
   });
+
+  describe("after the athlete swaps a Run for a Row", () => {
+    const interval = (line: Workout["movements"][number], workInterval = 240): Workout => ({
+      ...workout("run"),
+      format: WorkoutFormat.Interval,
+      workInterval,
+      movements: [line],
+    });
+    const programmed = { programmedMovementId: "run", movementId: "programmed" } as const;
+    const swapped = { programmedMovementId: "run", movementId: "overridden" } as const;
+    const timedRow = snapshot(interval({ movementId: "row", duration: 240 }), [
+      { ...swapped, duration: "programmed" },
+    ]);
+    const rowForCalories = snapshot(interval({ movementId: "row", calories: 15 }), [
+      { ...swapped, calories: "overridden" },
+    ]);
+    const lineAfter = (current: ReconciliationSnapshot, derived: ReconciliationSnapshot) =>
+      reconcileAssignedWorkout(current, derived, derived.workout.movements).snapshot.workout
+        .movements[0];
+
+    it("follows the Coach's new work time", () => {
+      const derived = snapshot(interval({ movementId: "run", duration: 180 }, 180), [
+        { ...programmed, duration: "programmed" },
+      ]);
+      expect(lineAfter(timedRow, derived)).toEqual({ movementId: "row", duration: 180 });
+    });
+
+    it("never adds the Coach's distance to a timed or calorie target", () => {
+      const derived = snapshot(interval({ movementId: "run", distance: 400 }), [
+        { ...programmed, distance: "programmed" },
+      ]);
+      expect(lineAfter(timedRow, derived)).toEqual({ movementId: "row", duration: 240 });
+      expect(lineAfter(rowForCalories, derived)).toEqual({ movementId: "row", calories: 15 });
+    });
+
+    it("keeps the athlete's calories as the only target when the Coach moves to timed work", () => {
+      const derived = snapshot(interval({ movementId: "run", duration: 240 }), [
+        { ...programmed, duration: "programmed" },
+      ]);
+      expect(lineAfter(rowForCalories, derived)).toEqual({ movementId: "row", calories: 15 });
+    });
+  });
 });

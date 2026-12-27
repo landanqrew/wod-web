@@ -27,9 +27,14 @@ import type { ClassSessionSummary, GymClass } from "@/lib/domain/models/gym-clas
 import type { ClassSessionRoster } from "@/lib/domain/models/roster";
 import type { GymLibraryWorkout } from "@/lib/domain/models/gym-library";
 import { ScoreType, WorkoutFormat, type MovementPrescription, type Workout } from "@/lib/domain/models/workout";
-import { changeProgrammedWorkoutFormat, createManualProgrammedWorkout } from "@/lib/domain/programming/manual-workout";
+import {
+  applyNorwegian4x4,
+  changeProgrammedWorkoutFormat,
+  createManualProgrammedWorkout,
+  updateProgrammedTiming,
+} from "@/lib/domain/programming/manual-workout";
 import type { WeeklyClassTime } from "@/lib/domain/scheduling/expand-class-schedule";
-import { formatLabel, formatScore, prescriptionLine } from "@/lib/format";
+import { formatLabel, formatScore, intervalLine, prescriptionLine } from "@/lib/format";
 import type { MuscleLoadAdvice } from "@/lib/domain/tracking/fatigue-tracker";
 import { LogResultPane } from "@/components/log-result-pane";
 
@@ -361,9 +366,40 @@ export function ClassesClient({
 
   function updateProgrammingNumber(field: ProgrammingNumberField, value: number) {
     if (!programmingDraft) return;
+    let movements: MovementPrescription[];
+    try {
+      movements = JSON.parse(programmingDraft.movementsJson);
+      if (!Array.isArray(movements)) throw new Error("Expected a list of movements");
+    } catch {
+      // Half-typed JSON: leave it for the Coach to finish.
+      setProgrammingDraft({
+        ...programmingDraft,
+        workout: { ...programmingDraft.workout, [field]: value },
+      });
+      return;
+    }
+    const workout = updateProgrammedTiming(
+      { ...programmingDraft.workout, movements },
+      field,
+      value,
+    );
     setProgrammingDraft({
       ...programmingDraft,
-      workout: { ...programmingDraft.workout, [field]: value },
+      workout,
+      movementsJson:
+        workout.movements === movements
+          ? programmingDraft.movementsJson
+          : JSON.stringify(workout.movements, null, 2),
+    });
+  }
+
+  function fillNorwegian4x4() {
+    if (!programmingDraft) return;
+    const workout = applyNorwegian4x4(programmingDraft.workout);
+    setProgrammingDraft({
+      ...programmingDraft,
+      workout,
+      movementsJson: JSON.stringify(workout.movements, null, 2),
     });
   }
 
@@ -807,8 +843,10 @@ export function ClassesClient({
                 <Input
                   type="number"
                   min={1}
-                  value={programmingDraft.workout.workInterval}
-                  onChange={(event) => updateProgrammingNumber("workInterval", Number(event.target.value))}
+                  key={programmingDraft.workout.workInterval}
+                  defaultValue={programmingDraft.workout.workInterval}
+                  // On blur: half-typed values must not reach the movements' durations.
+                  onBlur={(event) => updateProgrammingNumber("workInterval", Number(event.target.value))}
                 />
               </FieldRow>
             ) : null}
@@ -823,6 +861,16 @@ export function ClassesClient({
               </FieldRow>
             ) : null}
           </div>
+          {programmingDraft.workout.format === WorkoutFormat.Interval ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={fillNorwegian4x4}>
+                Fill in Norwegian 4x4
+              </Button>
+              <span className="text-xs text-subtle">
+                Replaces the timing and movements with 4 rounds of 4:00 on / 3:00 off.
+              </span>
+            </div>
+          ) : null}
           <FieldRow
             label="Movement prescriptions (JSON)"
             hint='Example: [{"movementId":"thruster","reps":15,"rxLoad":{"male":95,"female":65}}]'
@@ -940,6 +988,7 @@ export function ClassesClient({
               {programmedWorkoutsBySession[session.id] ? (
                 <div className="rounded-xl border border-border bg-app p-3">
                   <p className="text-sm font-semibold">{programmedWorkoutsBySession[session.id]?.name}</p>
+                  <IntervalLine workout={programmedWorkoutsBySession[session.id]} />
                   <p className="mt-1 text-xs text-subtle">
                     {programmedWorkoutsBySession[session.id]?.movements.map(prescriptionLine).join(" · ")}
                   </p>
@@ -948,6 +997,7 @@ export function ClassesClient({
               {assignedWorkoutsBySession[session.id] ? (
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
                   <p className="text-sm font-semibold">Your Assigned Workout</p>
+                  <IntervalLine workout={assignedWorkoutsBySession[session.id]?.workout} />
                   <div className="mt-2 space-y-2">
                     {assignedWorkoutsBySession[session.id]?.workout.movements.map((prescription, movementIndex) => (
                       <div
@@ -1199,4 +1249,9 @@ export function ClassesClient({
 
 function sessionHasStarted(startsAt: Date): boolean {
   return startsAt <= new Date();
+}
+
+function IntervalLine({ workout }: { workout: Workout | null | undefined }) {
+  const line = workout && intervalLine(workout);
+  return line ? <p className="mt-1 text-xs font-medium">{line}</p> : null;
 }

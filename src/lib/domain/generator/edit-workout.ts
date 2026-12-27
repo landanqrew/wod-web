@@ -3,7 +3,13 @@ import type { Sex } from "@/lib/domain/models/athlete";
 import type { Movement } from "@/lib/domain/models/movement";
 import { WorkoutFormat, type MovementPrescription, type Workout } from "@/lib/domain/models/workout";
 import { getMovement } from "@/lib/domain/movements";
-import { formatLabel } from "@/lib/format";
+import {
+  fillsWorkInterval,
+  isSustainedCardio,
+  keepTimedEffort,
+  NORWEGIAN_4X4_DESCRIPTION,
+} from "@/lib/domain/intervals";
+import { formatWorkoutName } from "@/lib/domain/programming/program-workout";
 
 /** Replace one movement while retaining a compatible quantity and clearing stale fields. */
 export function replaceWorkoutMovement(
@@ -15,7 +21,7 @@ export function replaceWorkoutMovement(
   const current = workout.movements[index];
   if (!current) return workout;
 
-  const next = createMovementPrescription(replacement, workout.format, sex);
+  let next = createMovementPrescription(replacement, workout.format, sex);
   if (workout.format === WorkoutFormat.Cardio) {
     next.duration = current.duration;
     next.heartRateZone = current.heartRateZone;
@@ -26,6 +32,7 @@ export function replaceWorkoutMovement(
     sex === "male" ? replacement.defaultLoadMale : replacement.defaultLoadFemale;
   if (next.load === undefined && defaultLoad !== undefined) next.load = defaultLoad;
   next.notes = current.notes;
+  next = keepTimedEffort(workout, current, next);
 
   const movements = workout.movements.map((prescription, movementIndex) =>
     movementIndex === index ? next : prescription,
@@ -35,7 +42,19 @@ export function replaceWorkoutMovement(
     ...workout,
     name: generatedWorkoutName(workout, movements),
     movements,
+    description: fillsWorkInterval(workout, current)
+      ? effortGuidance(workout.description, replacement.id)
+      : workout.description,
   };
+}
+
+/** Heart-rate guidance only makes sense while the timed effort is cardio. */
+function effortGuidance(
+  description: string | undefined,
+  movementId: string,
+): string | undefined {
+  if (description && description !== NORWEGIAN_4X4_DESCRIPTION) return description;
+  return isSustainedCardio(movementId) ? NORWEGIAN_4X4_DESCRIPTION : undefined;
 }
 
 function preserveCompatibleQuantity(
@@ -68,13 +87,10 @@ function generatedWorkoutName(
   movements: MovementPrescription[],
 ): string {
   if (workout.isBenchmark) return workout.name;
-  const names = movements
-    .slice(0, 3)
-    .map(
-      ({ movement, movementId }) =>
-        movement?.name ?? getMovement(movementId)?.name ?? movementId,
-    );
-  return `${formatLabel(workout.format).toUpperCase()}: ${names.join(", ")}${
-    movements.length > 3 ? " + more" : ""
-  }`;
+  return formatWorkoutName(
+    { ...workout, movements },
+    movements.map(({ movement, movementId }) => ({
+      name: movement?.name ?? getMovement(movementId)?.name ?? movementId,
+    })),
+  );
 }

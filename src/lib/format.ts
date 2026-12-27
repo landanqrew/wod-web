@@ -1,5 +1,5 @@
 import { ScoreType } from "@/lib/domain/models/workout";
-import type { WorkoutFormat } from "@/lib/domain/models/workout";
+import type { Workout, WorkoutFormat } from "@/lib/domain/models/workout";
 import type { MovementResult, WorkoutResult } from "@/lib/domain/models/workout-result";
 import type { MovementPrescription } from "@/lib/domain/models/workout";
 import { getMovement } from "@/lib/domain/movements/library";
@@ -10,6 +10,11 @@ export function formatSeconds(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.round(seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** Interval lengths: "20s" under a minute, "4:00" from there up. */
+export function formatInterval(seconds: number): string {
+  return seconds < 60 ? `${seconds}s` : formatSeconds(seconds);
 }
 
 export function parseClock(value: string): number | undefined {
@@ -29,11 +34,6 @@ export function parseClock(value: string): number | undefined {
 
 export function formatNumber(n: number): string {
   return n.toLocaleString("en-US");
-}
-
-/** "30s" for a hold, "45:00" for anything of a minute or more. */
-export function formatDuration(seconds: number): string {
-  return seconds < 60 ? `${seconds}s` : formatSeconds(seconds);
 }
 
 /** The single line an athlete reads as "their score". */
@@ -56,6 +56,8 @@ export function formatScore(result: WorkoutResult): string {
       return result.totalDistance !== undefined ? `${formatNumber(result.totalDistance)} m` : EM_DASH;
     case ScoreType.Cardio:
       return result.timeSeconds !== undefined ? formatSeconds(result.timeSeconds) : EM_DASH;
+    case ScoreType.None:
+      return "Completed";
     default:
       return EM_DASH;
   }
@@ -90,6 +92,17 @@ export function formatPRValue(value: number, unit: string): string {
   }
 }
 
+/** "4 × 4:00 on / 3:00 off", or nothing for a workout without intervals. */
+export function intervalLine({
+  rounds,
+  workInterval,
+  restInterval,
+}: Pick<Workout, "rounds" | "workInterval" | "restInterval">): string | undefined {
+  if (!workInterval) return undefined;
+  const repeats = rounds ? `${rounds} × ` : "";
+  return `${repeats}${formatInterval(workInterval)} on / ${formatInterval(restInterval ?? 0)} off`;
+}
+
 /** "21-15-9 Thruster @ 95 lb" style prescription line. */
 export function prescriptionLine(p: MovementPrescription): string {
   const movement = p.movement ?? getMovement(p.movementId);
@@ -98,7 +111,7 @@ export function prescriptionLine(p: MovementPrescription): string {
   if (p.reps !== undefined) bits.push(`${p.reps}`);
   if (p.calories !== undefined) bits.push(`${p.calories} cal`);
   if (p.distance !== undefined) bits.push(`${p.distance} m`);
-  if (p.duration !== undefined) bits.push(formatDuration(p.duration));
+  if (p.duration !== undefined) bits.push(formatInterval(p.duration));
   const prefix = bits.length ? `${bits.join(" / ")} ` : "";
   const load = p.rxLoad
     ? ` @ ${p.rxLoad.male}/${p.rxLoad.female} lb`

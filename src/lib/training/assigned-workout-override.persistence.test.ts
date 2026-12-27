@@ -10,6 +10,11 @@ import { Equipment } from "../domain/models/equipment";
 import { MembershipRole } from "../domain/models/gym";
 import { ImpedimentCategory, ImpedimentSeverity } from "../domain/models/impediment";
 import { ScoreType, WorkoutFormat, type Workout } from "../domain/models/workout";
+import {
+  applyNorwegian4x4,
+  createManualProgrammedWorkout,
+  updateProgrammedTiming,
+} from "../domain/programming/manual-workout";
 import { newId } from "../ids";
 import { createGymForOwner, grantGymMembership } from "./gym";
 import { createClassForOwner } from "./gym-class";
@@ -231,5 +236,55 @@ describe("Assigned Workout overrides and reconciliation", () => {
     await removeImpedimentFor(memberAthleteId, storedImpediment.id);
     assigned = await getAssignedWorkoutForAthlete(session.id, memberAthleteId);
     expect(assigned?.workout.movements[0].movementId).toBe("back_squat");
+  });
+
+  it("keeps a whole-interval effort timed when the athlete swaps the movement", async () => {
+    const classId = await createClassForOwner(
+      gymId!,
+      ownerAthleteId,
+      {
+        name: "Tuesday engine",
+        coachAthleteId: ownerAthleteId,
+        weeklyTimes: [{ dayOfWeek: 2, localTime: "06:00" }],
+        timeZone: "America/Chicago",
+        capacity: 20,
+      },
+      { startDate: "2027-04-06", endDate: "2027-04-06" },
+    );
+    const [session] = await getClassSessionsForGym(gymId!, ownerAthleteId, [classId]);
+    await programGymDay(
+      gymId!,
+      ownerAthleteId,
+      session.localDate,
+      applyNorwegian4x4(createManualProgrammedWorkout()),
+    );
+    await reserveClassSessionForAthlete(
+      session.id,
+      ownerAthleteId,
+      new Date("2027-01-01T00:00:00Z"),
+    );
+    await overrideAssignedWorkoutForAthlete(session.id, ownerAthleteId, {
+      movementIndex: 0,
+      movementId: "burpee",
+    });
+
+    const assigned = await getAssignedWorkoutForAthlete(session.id, ownerAthleteId);
+    expect(assigned?.workout.movements[0]).toMatchObject({ movementId: "burpee", duration: 240 });
+    expect(assigned?.workout.movements[0].reps).toBeUndefined();
+
+    await updateProgrammedWorkoutForSession(
+      session.id,
+      ownerAthleteId,
+      updateProgrammedTiming(
+        applyNorwegian4x4(createManualProgrammedWorkout()),
+        "workInterval",
+        180,
+      ),
+    );
+    const updated = await getAssignedWorkoutForAthlete(session.id, ownerAthleteId);
+    expect(updated?.workout).toMatchObject({
+      workInterval: 180,
+      movements: [{ movementId: "burpee", duration: 180 }],
+    });
   });
 });

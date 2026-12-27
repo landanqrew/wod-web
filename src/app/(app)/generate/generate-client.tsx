@@ -18,6 +18,7 @@ import {
 } from "@/components/cardio-fields";
 import { Pill } from "@/components/ui/pill";
 import { WorkoutCard } from "@/components/workout-card";
+import { IntervalPresetPicker } from "@/components/interval-preset-picker";
 import { SessionView } from "@/components/session-view";
 import { LogResultPane } from "@/components/log-result-pane";
 import {
@@ -27,6 +28,14 @@ import {
   saveWorkoutAction,
   scaleWorkoutAction,
 } from "@/lib/actions/training";
+import {
+  DEFAULT_INTERVAL,
+  fillsWorkInterval,
+  intervalDefaults,
+  isSustainedCardio,
+  type IntervalPreset,
+  type IntervalTiming,
+} from "@/lib/domain/intervals";
 import { WorkoutFormat } from "@/lib/domain/models/workout";
 import type { TrainingSession, Workout } from "@/lib/domain/models/workout";
 import {
@@ -41,13 +50,18 @@ import { Sex } from "@/lib/domain/models/athlete";
 import { getAllMovements, getMovementOrThrow } from "@/lib/domain/movements";
 import { replaceWorkoutMovement } from "@/lib/domain/generator/edit-workout";
 import type { ScaledWorkout } from "@/lib/domain/scaling/scaling-tiers";
-import { formatLabel, TIER_LABELS } from "@/lib/format";
+import { formatInterval, formatLabel, TIER_LABELS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const FORMATS = Object.values(WorkoutFormat);
 // "Surprise me" means a WOD; cardio is something you choose.
 const SURPRISE_FORMATS = FORMATS.filter((format) => format !== WorkoutFormat.Cardio);
 const TIERS = Object.values(DifficultyTier);
+const INTERVAL_FIELDS = [
+  { field: "rounds", label: "Rounds", min: 1, max: 50 },
+  { field: "workInterval", label: "Work (sec)", min: 1, max: 3600 },
+  { field: "restInterval", label: "Rest (sec)", min: 0, max: 3600 },
+] as const;
 
 export function GenerateClient({
   benchmarks,
@@ -82,6 +96,8 @@ export function GenerateClient({
     minutes: DEFAULT_FINISHER_MINUTES,
     zone: 2,
   });
+  const [preset, setPreset] = React.useState<IntervalPreset | undefined>();
+  const [interval, setIntervalTiming] = React.useState<IntervalTiming>(DEFAULT_INTERVAL);
   const [benchmarkId, setBenchmarkId] = React.useState("");
   const [pending, setPending] = React.useState(false);
 
@@ -105,6 +121,22 @@ export function GenerateClient({
       .filter(({ id }) => allowed.has(id))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [allowedMovementIds]);
+
+  const canDoCardio = allowedMovementIds.some(isSustainedCardio);
+  const isInterval = !benchmarkId && format === WorkoutFormat.Interval;
+
+  function chooseFormat(next: WorkoutFormat) {
+    setBenchmarkId("");
+    if (next === format) return;
+    setFormat(next);
+    choosePreset(undefined);
+  }
+
+  function choosePreset(next: IntervalPreset | undefined) {
+    if (next === preset) return;
+    setPreset(next);
+    setIntervalTiming(intervalDefaults(next));
+  }
 
   const active =
     tiers?.find((t) => t.tier === tier)?.workout ??
@@ -187,6 +219,7 @@ export function GenerateClient({
         timeCap: needsTimeCap(format) ? timeCap : undefined,
         rounds: needsRounds(format) ? rounds : undefined,
         emomMinutes: format === WorkoutFormat.EMOM ? timeCap : undefined,
+        ...(format === WorkoutFormat.Interval ? { ...interval, intervalPreset: preset } : {}),
       });
       reset(workout, nextFinisher);
     } catch {
@@ -300,20 +333,16 @@ export function GenerateClient({
                 <ChipToggle
                   key={f}
                   active={!benchmarkId && format === f}
-                  onClick={() => {
-                    setBenchmarkId("");
-                    setFormat(f);
-                  }}
+                  onClick={() => chooseFormat(f)}
                 >
                   {formatLabel(f)}
                 </ChipToggle>
               ))}
               <ChipToggle
                 active={false}
-                onClick={() => {
-                  setBenchmarkId("");
-                  setFormat(SURPRISE_FORMATS[Math.floor(Math.random() * SURPRISE_FORMATS.length)]);
-                }}
+                onClick={() =>
+                  chooseFormat(SURPRISE_FORMATS[Math.floor(Math.random() * SURPRISE_FORMATS.length)])
+                }
               >
                 <span className="inline-flex items-center gap-1.5">
                   <Dices size={13} /> Surprise me
@@ -321,6 +350,35 @@ export function GenerateClient({
               </ChipToggle>
             </div>
           </div>
+
+          {isInterval ? (
+            <>
+              <IntervalPresetPicker value={preset} onChange={choosePreset} disabled={!canDoCardio} />
+              {!canDoCardio ? (
+                <p className="text-xs text-muted-fg">
+                  A Norwegian 4x4 needs a run, row, bike or ski, and none is available to you
+                  right now.
+                </p>
+              ) : null}
+              <div className="grid grid-cols-3 gap-3">
+                {INTERVAL_FIELDS.map(({ field, label, min, max }) => (
+                  <FieldRow key={field} label={label}>
+                    <Input
+                      aria-label={label}
+                      type="number"
+                      min={min}
+                      max={max}
+                      className="font-mono"
+                      value={interval[field]}
+                      onChange={(e) =>
+                        setIntervalTiming((prev) => ({ ...prev, [field]: Number(e.target.value) }))
+                      }
+                    />
+                  </FieldRow>
+                ))}
+              </div>
+            </>
+          ) : null}
 
           {format === WorkoutFormat.Cardio && !benchmarkId ? (
             <CardioSettingsFields
@@ -336,9 +394,9 @@ export function GenerateClient({
                   min={1}
                   max={10}
                   className="font-mono"
-                  value={movementCount}
+                  value={preset ? 1 : movementCount}
                   onChange={(e) => setMovementCount(Number(e.target.value))}
-                  disabled={!!benchmarkId}
+                  disabled={!!benchmarkId || !!preset}
                 />
               </FieldRow>
               <FieldRow label={format === WorkoutFormat.EMOM ? "Minutes" : "Time cap"}>
@@ -539,6 +597,7 @@ export function GenerateClient({
                             <QuantityEditor
                               prescription={prescription}
                               loadType={movement.loadType}
+                              fillsInterval={fillsWorkInterval(active, prescription)}
                               supportsLoad={
                                 movement.defaultLoadMale !== undefined ||
                                 movement.defaultLoadFemale !== undefined
@@ -671,11 +730,14 @@ function SheetAction(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
 function QuantityEditor({
   prescription,
   loadType,
+  fillsInterval,
   supportsLoad,
   onChange,
 }: {
   prescription: MovementPrescription;
   loadType: LoadType;
+  /** Done for the whole work interval, so there is no quantity to set. */
+  fillsInterval: boolean;
   supportsLoad: boolean;
   onChange: (patch: Partial<MovementPrescription>) => void;
 }) {
@@ -685,17 +747,28 @@ function QuantityEditor({
 
   return (
     <>
-      <FieldRow label={label}>
-        <Input
-          aria-label={label}
-          type="number"
-          min={0}
-          step={1}
-          className="font-mono"
-          value={value}
-          onChange={(event) => onChange({ [field]: Number(event.target.value) })}
-        />
-      </FieldRow>
+      {fillsInterval ? (
+        <FieldRow label="Work">
+          <Input
+            aria-label="Work"
+            className="font-mono"
+            value={formatInterval(prescription.duration ?? 0)}
+            disabled
+          />
+        </FieldRow>
+      ) : (
+        <FieldRow label={label}>
+          <Input
+            aria-label={label}
+            type="number"
+            min={0}
+            step={1}
+            className="font-mono"
+            value={value}
+            onChange={(event) => onChange({ [field]: Number(event.target.value) })}
+          />
+        </FieldRow>
+      )}
       {supportsLoad || prescription.load !== undefined ? (
         <FieldRow label="Load (lb)" className="sm:w-28">
           <Input
@@ -755,6 +828,9 @@ function settingsSummary(workout: Workout): string {
   return [
     workout.isBenchmark ? workout.name : formatLabel(workout.format),
     minutes ? `${minutes} min` : null,
+    workout.format === WorkoutFormat.Interval && workout.workInterval
+      ? `${workout.rounds} × ${formatInterval(workout.workInterval)}`
+      : null,
     `${workout.movements.length} movement${workout.movements.length === 1 ? "" : "s"}`,
   ]
     .filter(Boolean)

@@ -17,6 +17,16 @@ import {
 } from "../prescription";
 import { filterAllowedMovements } from "../scaling";
 import { isCardioMovement } from "../cardio/cardio";
+import {
+  asTimedEffort,
+  DEFAULT_INTERVAL,
+  intervalDefaults,
+  intervalMinutes,
+  IntervalPreset,
+  isNorwegian4x4,
+  isSustainedCardio,
+  NORWEGIAN_4X4_DESCRIPTION,
+} from "../intervals";
 import { formatLabel } from "@/lib/format";
 
 export interface ProgrammingFloor {
@@ -37,6 +47,12 @@ export interface ProgramOptions {
   timeCap?: number;
   rounds?: number;
   emomMinutes?: number;
+  /** Seconds. */
+  workInterval?: number;
+  /** Seconds. */
+  restInterval?: number;
+  /** Interval only: a named session, whose timing the fields above still override. */
+  intervalPreset?: IntervalPreset;
   /** Explicit calorie prescription; useful for compatibility or coach intent. */
   calorieTarget?: number;
   excludeMovements?: string[];
@@ -75,9 +91,7 @@ const FORMAT_DEFAULTS: Record<
   },
   [WorkoutFormat.Interval]: {
     movementCount: 2,
-    rounds: 5,
-    workInterval: 60,
-    restInterval: 60,
+    ...DEFAULT_INTERVAL,
   },
   [WorkoutFormat.Strength]: { movementCount: 1, rounds: STRENGTH_SETS },
   [WorkoutFormat.Chipper]: { movementCount: 6, timeCap: 25 },
@@ -105,8 +119,15 @@ export function programWorkout(
   context: ProgrammingContext,
   options: ProgramOptions,
 ): Workout {
-  const defaults = FORMAT_DEFAULTS[options.format];
-  const movementCount = options.movementCount ?? defaults.movementCount;
+  const isNorwegian =
+    options.format === WorkoutFormat.Interval &&
+    options.intervalPreset === IntervalPreset.Norwegian4x4;
+  const defaults = isNorwegian
+    ? { ...FORMAT_DEFAULTS[options.format], ...intervalDefaults(options.intervalPreset) }
+    : FORMAT_DEFAULTS[options.format];
+  const movementCount = isNorwegian
+    ? 1
+    : options.movementCount ?? defaults.movementCount;
   const availableEquipment = new Set(
     [...context.floor.availableEquipment].filter((equipment) => {
       const stations = context.floor.stationCounts?.[equipment];
@@ -142,6 +163,13 @@ export function programWorkout(
     return programCardio(available, options);
   }
 
+  if (isNorwegian) {
+    available = available.filter(({ id }) => isSustainedCardio(id));
+    if (available.length === 0) {
+      throw new Error("A Norwegian 4x4 needs a run, row, bike or ski to be available");
+    }
+  }
+
   if (options.modalities?.length) {
     const modalities = new Set(options.modalities);
     const filtered = available.filter((movement) =>
@@ -172,25 +200,34 @@ export function programWorkout(
     options.format === WorkoutFormat.EMOM
       ? options.emomMinutes ?? defaults.emomMinutes
       : undefined;
-  const workInterval = defaults.workInterval;
-  const restInterval = defaults.restInterval;
+  const workInterval =
+    defaults.workInterval && (options.workInterval ?? defaults.workInterval);
+  const restInterval =
+    defaults.restInterval && (options.restInterval ?? defaults.restInterval);
+  const movements = selected.map((movement) => {
+    const prescription = createProgrammedMovementPrescription(
+      movement,
+      options.format,
+      options.calorieTarget,
+    );
+    return isNorwegian && workInterval
+      ? asTimedEffort(prescription, workInterval)
+      : prescription;
+  });
+  const timing = { rounds, workInterval, restInterval };
 
   return {
     id: generateId(),
-    name: formatWorkoutName(options.format, selected),
-    format: options.format,
-    movements: selected.map((movement) =>
-      createProgrammedMovementPrescription(
-        movement,
-        options.format,
-        options.calorieTarget,
-      ),
+    name: formatWorkoutName(
+      { format: options.format, movements, ...timing },
+      selected,
     ),
+    format: options.format,
+    movements,
     timeCap,
-    rounds,
     emomMinutes,
-    workInterval,
-    restInterval,
+    ...timing,
+    description: isNorwegian ? NORWEGIAN_4X4_DESCRIPTION : undefined,
     scoreType: getScoreType(options.format),
     isBenchmark: false,
     estimatedDuration: estimateDuration({
@@ -211,7 +248,7 @@ function programCardio(available: Movement[], options: ProgramOptions): Workout 
   if (options.heartRateZone) prescription.heartRateZone = options.heartRateZone;
   return {
     id: generateId(),
-    name: formatWorkoutName(options.format, [movement]),
+    name: formatWorkoutName({ format: options.format, movements: [prescription] }, [movement]),
     format: options.format,
     movements: [prescription],
     scoreType: getScoreType(options.format),
@@ -337,10 +374,14 @@ function generateId(): string {
   return `wod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function formatWorkoutName(format: WorkoutFormat, movements: Movement[]): string {
+export function formatWorkoutName(
+  workout: Parameters<typeof isNorwegian4x4>[0],
+  movements: Array<{ name: string }>,
+): string {
+  const label = isNorwegian4x4(workout) ? "Norwegian 4x4" : formatLabel(workout.format);
   const movementNames = movements.slice(0, 3).map((movement) => movement.name);
   const suffix = movements.length > 3 ? " + more" : "";
-  return `${formatLabel(format).toUpperCase()}: ${movementNames.join(", ")}${suffix}`;
+  return `${label.toUpperCase()}: ${movementNames.join(", ")}${suffix}`;
 }
 
 function estimateDuration(timing: {
@@ -353,10 +394,11 @@ function estimateDuration(timing: {
   if (timing.timeCap) return timing.timeCap;
   if (timing.emomMinutes) return timing.emomMinutes;
   if (timing.rounds && timing.workInterval !== undefined) {
-    return Math.ceil(
-      (timing.rounds * (timing.workInterval + (timing.restInterval ?? 0))) /
-        60,
-    );
+    return intervalMinutes({
+      rounds: timing.rounds,
+      workInterval: timing.workInterval,
+      restInterval: timing.restInterval ?? 0,
+    });
   }
   return 15;
 }

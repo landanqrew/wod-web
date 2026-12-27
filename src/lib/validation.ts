@@ -2,6 +2,7 @@ import { z } from "zod";
 import { WorkoutFormat, ScoreType, SessionBlockType } from "@/lib/domain/models/workout";
 import { MAX_CARDIO_MINUTES } from "@/lib/domain/cardio/cardio";
 import { MAX_DISTANCE_METERS, MAX_TIME_SECONDS } from "@/lib/domain/tracking/cardio-entry";
+import { intervalDefaults, intervalMinutes, IntervalPreset } from "@/lib/domain/intervals";
 import { Sex, TrainingExperience } from "@/lib/domain/models/athlete";
 import { Equipment } from "@/lib/domain/models/equipment";
 import { Joint, Modality, MovementPattern, Muscle } from "@/lib/domain/models/body";
@@ -53,6 +54,8 @@ export const promoteLoadAdjustmentSchema = z.object({
   reviewAfterSessions: z.number().int().min(1).max(20).default(5),
 });
 
+const MAX_WORKOUT_MINUTES = 300;
+
 export const workoutSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(120),
@@ -66,7 +69,7 @@ export const workoutSchema = z.object({
   scoreType: enumOf(ScoreType),
   description: z.string().max(1000).optional(),
   isBenchmark: z.boolean(),
-  estimatedDuration: z.number().int().positive().max(300).optional(),
+  estimatedDuration: z.number().int().positive().max(MAX_WORKOUT_MINUTES).optional(),
 });
 
 const programmedPrescriptionSchema = prescriptionSchema.extend({
@@ -147,6 +150,9 @@ export const generateOptionsSchema = z
     timeCap: z.number().int().min(1).max(120).optional(),
     rounds: z.number().int().min(1).max(50).optional(),
     emomMinutes: z.number().int().min(1).max(90).optional(),
+    workInterval: z.number().int().positive().max(3600).optional(),
+    restInterval: z.number().int().nonnegative().max(3600).optional(),
+    intervalPreset: enumOf(IntervalPreset).optional(),
     excludeMovements: z.array(z.string()).optional(),
     cardioMovementId: z.string().min(1).optional(),
     cardioMinutes: z.number().int().min(1).max(MAX_CARDIO_MINUTES).optional(),
@@ -156,7 +162,13 @@ export const generateOptionsSchema = z
     const allowed = new Set(
       programmedFormatFields[options.format as WorkoutFormat] ?? [],
     );
-    for (const field of ["timeCap", "rounds", "emomMinutes"] as const) {
+    for (const field of [
+      "timeCap",
+      "rounds",
+      "emomMinutes",
+      "workInterval",
+      "restInterval",
+    ] as const) {
       if (!allowed.has(field) && options[field] !== undefined) {
         context.addIssue({
           code: "custom",
@@ -164,6 +176,29 @@ export const generateOptionsSchema = z
           message: `${field} does not apply to ${options.format}`,
         });
       }
+    }
+    if (options.format !== WorkoutFormat.Interval) {
+      if (options.intervalPreset) {
+        context.addIssue({
+          code: "custom",
+          path: ["intervalPreset"],
+          message: `intervalPreset does not apply to ${options.format}`,
+        });
+      }
+      return;
+    }
+    const defaults = intervalDefaults(options.intervalPreset);
+    const minutes = intervalMinutes({
+      rounds: options.rounds ?? defaults.rounds,
+      workInterval: options.workInterval ?? defaults.workInterval,
+      restInterval: options.restInterval ?? defaults.restInterval,
+    });
+    if (minutes > MAX_WORKOUT_MINUTES) {
+      context.addIssue({
+        code: "custom",
+        path: ["rounds"],
+        message: `Intervals must total ${MAX_WORKOUT_MINUTES} minutes or less`,
+      });
     }
   });
 
@@ -241,6 +276,7 @@ export const pastWorkoutSchema = logResultSchema
     workInterval: workoutSchema.shape.workInterval,
     restInterval: workoutSchema.shape.restInterval,
     emomMinutes: workoutSchema.shape.emomMinutes,
+    intervalPreset: enumOf(IntervalPreset).optional(),
     movementResults: z.array(movementResultSchema).min(1).max(20),
   });
 

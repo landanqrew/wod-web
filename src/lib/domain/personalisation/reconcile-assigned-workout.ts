@@ -2,7 +2,7 @@ import type {
   AssignedMovementProvenance,
   ValueProvenance,
 } from "../models/assigned-workout";
-import type { MovementPrescription, Workout } from "../models/workout";
+import { WorkoutFormat, type MovementPrescription, type Workout } from "../models/workout";
 import type { PersonalisationChange } from "./personalise-workout";
 
 export interface ReconciliationSnapshot {
@@ -95,6 +95,31 @@ function copyOverride(
   else Object.assign(next, { [field]: value });
 }
 
+const QUANTITY_FIELDS = ["reps", "distance", "duration", "calories"] as const;
+
+/** Targets the Coach wrote for the original movement don't describe the athlete's own choice. */
+function clearProgrammedTargets(
+  prescription: MovementPrescription,
+  provenance: AssignedMovementProvenance,
+) {
+  for (const field of [...QUANTITY_FIELDS, "load"] as const) {
+    delete prescription[field];
+    delete provenance[field];
+  }
+  delete prescription.percentOfMax;
+}
+
+/** The athlete swapped the movement but its time is still the Coach's to change. */
+function followsCoachTiming(
+  prescription: MovementPrescription,
+  provenance: AssignedMovementProvenance,
+): boolean {
+  return (
+    prescription.duration !== undefined &&
+    QUANTITY_FIELDS.every((field) => provenance[field] !== "overridden")
+  );
+}
+
 export function reconcileAssignedWorkout(
   current: ReconciliationSnapshot,
   derived: ReconciliationSnapshot,
@@ -144,6 +169,17 @@ export function reconcileAssignedWorkout(
       continue;
     }
     if (!derivedPrescription) continue;
+
+    if (currentProvenance.movementId === "overridden") {
+      clearProgrammedTargets(derivedPrescription, provenance[movementIndex]);
+      if (followsCoachTiming(currentPrescription, currentProvenance)) {
+        const { format, workInterval } = derived.workout;
+        derivedPrescription.duration =
+          (format === WorkoutFormat.Interval ? workInterval : undefined) ??
+          currentPrescription.duration;
+        provenance[movementIndex].duration = currentProvenance.duration;
+      }
+    }
 
     for (const field of overrideFields) {
       copyOverride(field, currentPrescription, derivedPrescription);

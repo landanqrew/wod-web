@@ -81,6 +81,13 @@ _Avoid_: Recovery, soreness, readiness
 A named definition — format, movements, rep schemes, scoring. Reusable and
 authorless in principle; a benchmark like Fran is a Workout.
 
+**Interval Preset**:
+A named interval session — Norwegian 4x4 — that fills in an Interval Workout's
+rounds, work, rest and movement. A starting point, not a format: everything it
+fills in stays editable. Its movement is prescribed as time, not distance or
+calories, and it is judged on completion and RPE rather than a score.
+_Avoid_: Format, template
+
 **Gym Library**:
 The Workouts a Gym owns — house benchmarks and saved templates it programmes
 from. Distinct from the shared global benchmark set, which every Gym can draw on
