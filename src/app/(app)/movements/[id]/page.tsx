@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { heaviestPerMovement } from "@/lib/domain/tracking/movement-results";
-import { requireAthlete } from "@/lib/data/athlete";
+import { requireAthleteToday } from "@/lib/data/athlete";
 import { getPRs, getResults } from "@/lib/data/training";
 import { getMovement } from "@/lib/domain/movements/library";
 import { checkMovement, mergeConstraints } from "@/lib/domain/scaling/constraint-engine";
@@ -22,7 +22,7 @@ export default async function MovementDetailPage({
   const movement = getMovement(id);
   if (!movement) notFound();
 
-  const athlete = await requireAthlete();
+  const athlete = await requireAthleteToday();
   const [results, prs] = await Promise.all([getResults(athlete.id), getPRs(athlete.id)]);
 
   const check = checkMovement(

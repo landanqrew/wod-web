@@ -8,6 +8,8 @@ import { athletes, impediments } from "@/lib/db/schema";
 import { rowToAthlete } from "@/lib/db/mappers";
 import { auth } from "@/lib/auth";
 import type { Athlete } from "@/lib/domain/models/athlete";
+import { impedimentsActiveOn } from "@/lib/domain/models/impediment";
+import { getLocalToday } from "./local-date";
 import { getOptedOutMovementIds } from "@/lib/training/movement-opt-out";
 
 /** The signed-in user, or null. Deduped per request. */
@@ -47,4 +49,13 @@ export async function requireAthlete(): Promise<Athlete> {
   const athlete = await getAthlete();
   if (!athlete) redirect("/onboarding");
   return athlete;
+}
+
+/**
+ * The athlete as they can train today: only Impediments active on their local
+ * date. Use this for solo training; Class Sessions check their own date.
+ */
+export async function requireAthleteToday(): Promise<Athlete> {
+  const [athlete, today] = await Promise.all([requireAthlete(), getLocalToday()]);
+  return { ...athlete, impediments: impedimentsActiveOn(athlete.impediments, today) };
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Zap } from "lucide-react";
-import { requireAthlete } from "@/lib/data/athlete";
+import { requireAthleteToday } from "@/lib/data/athlete";
 import { acwr, loadTrainingSnapshot, recentPRs, weeklyVolume } from "@/lib/data/analysis";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { InsightCard, toneFor } from "@/components/insight-card";
 import { formatNumber } from "@/lib/format";
 
 export default async function DashboardPage() {
-  const athlete = await requireAthlete();
+  const athlete = await requireAthleteToday();
   const snapshot = await loadTrainingSnapshot(athlete.id);
   const { results, workouts, prs, volume, bias, fatigue } = snapshot;
 

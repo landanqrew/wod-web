@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { trainingSessions } from "@/lib/db/schema";
-import { requireAthlete } from "@/lib/data/athlete";
+import { requireAthlete, requireAthleteToday } from "@/lib/data/athlete";
 import { hydrateWorkout } from "@/lib/data/training";
 import {
   deleteResultForAthlete,
@@ -26,7 +26,7 @@ import type { WarmUpDrill, CoolDownDrill } from "@/lib/domain/generator/warmup-e
 
 /** Generate a workout under the athlete's equipment + impediment constraints. */
 export async function generateWorkoutAction(raw: unknown): Promise<Workout> {
-  const athlete = await requireAthlete();
+  const athlete = await requireAthleteToday();
   const options = generateOptionsSchema.parse(raw) as GenerateOptions;
   const strength = await getStrengthProfile(athlete);
   return hydrateWorkout(generateWorkout(athlete, options, strength));

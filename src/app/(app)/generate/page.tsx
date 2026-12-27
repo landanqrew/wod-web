@@ -1,4 +1,4 @@
-import { requireAthlete } from "@/lib/data/athlete";
+import { requireAthleteToday } from "@/lib/data/athlete";
 import { getBenchmarkWorkouts } from "@/lib/data/training";
 import { GenerateClient } from "./generate-client";
 import { getCardioMovements } from "@/lib/domain/cardio/cardio";
@@ -11,7 +11,7 @@ import { getAllMovements } from "@/lib/domain/movements";
 import { titleCase } from "@/lib/format";
 
 export default async function GeneratePage() {
-  const athlete = await requireAthlete();
+  const athlete = await requireAthleteToday();
   const benchmarks = await getBenchmarkWorkouts();
   const constraints = mergeConstraints(athlete.impediments);
   const allowedMovementIds = filterAllowedMovements(
