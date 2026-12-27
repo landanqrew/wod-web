@@ -80,7 +80,7 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
     try {
       const cardioScore = isCardio ? readCardioEntry(cardioEntry) : undefined;
       const movementResults = cardioScore
-        ? [cardioMovementResult(cardioMovementId, cardioScore)]
+        ? [cardioMovementResult(cardioMovementId, cardioScore, workout.movements[0]?.heartRateZone)]
         : linesToResults(lines, rx, setsWhenBlank);
       const input = {
         workout: persistWorkout ? stripWorkout(workout) : undefined,

@@ -12,10 +12,11 @@ describe("reading a cardio log", () => {
   it("stores seconds, whole meters and bpm", () => {
     const score = readCardioEntry(entry);
     expect(score).toEqual({ timeSeconds: 2700, totalDistance: 8047, averageHeartRate: 128 });
-    expect(cardioMovementResult("run", score)).toEqual({
+    expect(cardioMovementResult("run", score, 2)).toEqual({
       movementId: "run",
       duration: 2700,
       distance: 8047,
+      heartRateZone: 2,
       rx: true,
     });
   });

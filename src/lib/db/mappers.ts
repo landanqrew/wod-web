@@ -82,6 +82,7 @@ export function rowToAthlete(
     notes: opt(row.notes),
     bodyweight: opt(row.bodyweight),
     experience: opt(row.experience) as TrainingExperience | undefined,
+    zone2Target: opt(row.zone2Target),
     optedOutMovements: new Set(optedOutMovementIds),
   };
 }

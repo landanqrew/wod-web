@@ -1,5 +1,6 @@
 import { formatSeconds, parseClock } from "@/lib/format";
 import { defaultDistanceUnit, METERS_PER_UNIT, type DistanceUnit } from "../cardio/pace";
+import type { HeartRateZone } from "../models/workout";
 import type { MovementResult, WorkoutResult } from "../models/workout-result";
 import { LineError } from "./movement-lines";
 
@@ -50,11 +51,16 @@ function readHeartRate(value: string): number | undefined {
   return bpm;
 }
 
-export function cardioMovementResult(movementId: string, score: CardioScore): MovementResult {
+export function cardioMovementResult(
+  movementId: string,
+  score: CardioScore,
+  heartRateZone?: HeartRateZone,
+): MovementResult {
   return {
     movementId,
     duration: score.timeSeconds,
     distance: score.totalDistance,
+    heartRateZone,
     rx: true,
   };
 }

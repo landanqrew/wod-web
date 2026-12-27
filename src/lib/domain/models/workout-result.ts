@@ -1,4 +1,4 @@
-import { ScoreType } from "./workout";
+import { ScoreType, type HeartRateZone } from "./workout";
 
 /**
  * A logged result from completing a workout.
@@ -66,6 +66,8 @@ export interface MovementResult {
   distance?: number;
   /** Duration in seconds per set */
   duration?: number;
+  /** Heart Rate Zone aimed for (cardio only) */
+  heartRateZone?: HeartRateZone;
   /** Whether this specific movement was performed as prescribed */
   rx: boolean;
 }

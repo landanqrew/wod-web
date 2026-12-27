@@ -72,6 +72,7 @@ _Avoid_: Rest period, cooldown, fatigue
 An Athlete's accumulated load across every Gym they train at and every solo
 session. Surfaced as advice on their Assigned Workout — never auto-applied,
 because an adjustment the athlete cannot see is one they cannot revise.
+Easy Cardio does not add to it.
 _Avoid_: Recovery, soreness, readiness
 
 ### Programming

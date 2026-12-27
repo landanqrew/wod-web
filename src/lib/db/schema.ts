@@ -96,6 +96,8 @@ export const athletes = pgTable(
     bodyweight: integer("bodyweight"),
     /** TrainingExperience; optional, only used to estimate starting loads. */
     experience: text("experience"),
+    /** Weekly Zone 2 minutes; null means the default target. */
+    zone2Target: integer("zone2_target"),
     notes: text("notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

@@ -8,6 +8,8 @@ import { DotWeek, RingGauge, Sparkline } from "@/components/charts";
 import { LogPastWorkoutButton } from "@/components/log-past-workout";
 import { ResultsTable } from "@/components/results-table";
 import { PRList } from "@/components/pr-list";
+import { Zone2Card } from "@/components/zone2-card";
+import { DEFAULT_ZONE_2_TARGET, zone2Minutes } from "@/lib/domain/cardio/easy-cardio";
 import { InsightCard, toneFor } from "@/components/insight-card";
 import { formatNumber } from "@/lib/format";
 
@@ -42,6 +44,9 @@ export default async function DashboardPage() {
       recommendation: i.recommendation,
     })),
   ].slice(0, 4);
+
+  // Only athletes who do Zone 2 see it here; Insights always shows it.
+  const doesZone2 = zone2Minutes(results, 30) > 0;
 
   const focus = biasReport.insights.find((i) => i.severity !== "info");
 
@@ -139,6 +144,14 @@ export default async function DashboardPage() {
             </span>
           </Card>
         </div>
+
+        {doesZone2 ? (
+          <Zone2Card
+            minutes={zone2Minutes(results)}
+            target={athlete.zone2Target ?? DEFAULT_ZONE_2_TARGET}
+            className="mb-3.5"
+          />
+        ) : null}
 
         {/* Phones lead with what to do next; the numbers follow. */}
         <div className="mb-3.5 grid gap-3.5 max-md:order-first max-md:gap-2.5 lg:grid-cols-3">

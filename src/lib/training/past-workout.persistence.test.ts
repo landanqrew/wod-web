@@ -127,7 +127,7 @@ describe("logging a past workout", () => {
         totalDistance: 8047,
         averageHeartRate: 128,
         rx: true,
-        movementResults: [{ movementId: "run", duration: 2700, distance: 8047, rx: true }],
+        movementResults: [{ movementId: "run", duration: 2700, distance: 8047, heartRateZone: 2, rx: true }],
       },
       now,
     );
@@ -138,11 +138,12 @@ describe("logging a past workout", () => {
       timeSeconds: 2700,
       totalDistance: 8047,
       averageHeartRate: 128,
+      movementResults: [{ movementId: "run", heartRateZone: 2 }],
     });
     expect(await getWorkout(result.workoutId)).toMatchObject({
       name: "CARDIO: Run",
       format: WorkoutFormat.Cardio,
-      movements: [{ movementId: "run", duration: 2700, distance: 8047 }],
+      movements: [{ movementId: "run", duration: 2700, distance: 8047, heartRateZone: 2 }],
     });
   });
 });

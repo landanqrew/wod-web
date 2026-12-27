@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus, Plus } from "lucide-react";
 import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@/components/log-fields";
-import { CardioEntryFields, CardioMovementSelect } from "@/components/cardio-fields";
+import { CardioEntryFields, CardioMovementSelect, ZoneSelect } from "@/components/cardio-fields";
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
 import { Button } from "@/components/ui/button";
 import { ChipToggle, FieldRow, Input, Label, Textarea } from "@/components/ui/field";
 import { SidePane } from "@/components/ui/side-pane";
 import { logPastWorkoutAction } from "@/lib/actions/training";
 import { DifficultyTier } from "@/lib/domain/models/movement";
-import { ScoreType, WorkoutFormat } from "@/lib/domain/models/workout";
+import { ScoreType, WorkoutFormat, type HeartRateZone } from "@/lib/domain/models/workout";
 import { getAllMovements } from "@/lib/domain/movements/library";
 import {
   createMovementLine,
@@ -64,6 +64,7 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
   const [score, setScore] = React.useState<Record<string, string>>({});
   const [lines, setLines] = React.useState<MovementLine[]>([]);
   const [cardioMovementId, setCardioMovementId] = React.useState(DEFAULT_CARDIO_MOVEMENT);
+  const [cardioZone, setCardioZone] = React.useState<HeartRateZone | undefined>();
   const [cardioEntry, setCardioEntry] = React.useState(() =>
     createCardioEntry(DEFAULT_CARDIO_MOVEMENT),
   );
@@ -114,7 +115,7 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
         ...scored,
         ...cardioScore,
         movementResults: cardioScore
-          ? [cardioMovementResult(cardioMovementId, cardioScore)]
+          ? [cardioMovementResult(cardioMovementId, cardioScore, cardioZone)]
           : linesToResults(lines, rx, setsWhenBlank),
         rpe,
         rx: isCardio || rx,
@@ -199,6 +200,9 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           <>
             <FieldRow label="Movement">
               <CardioMovementSelect value={cardioMovementId} onChange={chooseCardioMovement} />
+            </FieldRow>
+            <FieldRow label="Heart rate zone" hint="Zone 2 counts toward your weekly minutes">
+              <ZoneSelect value={cardioZone} onChange={setCardioZone} />
             </FieldRow>
             <CardioEntryFields
               movementId={cardioMovementId}

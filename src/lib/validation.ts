@@ -174,6 +174,7 @@ export const movementResultSchema = z.object({
   calories: z.number().nonnegative().max(10_000).optional(),
   distance: z.number().nonnegative().max(200_000).optional(),
   duration: z.number().nonnegative().max(86_400).optional(),
+  heartRateZone: heartRateZoneSchema.optional(),
   rx: z.boolean(),
 });
 
@@ -368,6 +369,8 @@ export type SaveSessionInput = z.infer<typeof saveSessionSchema>;
 export type GymInput = z.infer<typeof gymInputSchema>;
 export type MembershipGrantInput = z.infer<typeof membershipGrantSchema>;
 export type GymClassInput = z.infer<typeof gymClassInputSchema>;
+
+export const zone2TargetSchema = z.number().int().min(10).max(2000);
 
 export const movementOptOutSchema = z.object({
   movementId: z.string().min(1),

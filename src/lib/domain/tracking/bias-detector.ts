@@ -1,3 +1,4 @@
+import { isEasyCardio } from "../cardio/easy-cardio";
 import type { WorkoutResult } from "../models/workout-result";
 import type { Workout } from "../models/workout";
 import { Modality, MovementPattern, Muscle } from "../models/body";
@@ -356,6 +357,8 @@ export class BiasDetector {
     const insights: BiasInsight[] = [];
 
     const avgPerWeek = (results.length / periodDays) * 7;
+    // Easy cardio is training, but not a reason to rest more.
+    const hardPerWeek = (results.filter((r) => !isEasyCardio(r)).length / periodDays) * 7;
 
     if (avgPerWeek < 2 && periodDays >= 14) {
       insights.push({
@@ -364,11 +367,11 @@ export class BiasDetector {
         message: `Averaging ${avgPerWeek.toFixed(1)} workouts/week over ${periodDays} days`,
         recommendation: "Aim for 3-5 sessions per week for consistent progress.",
       });
-    } else if (avgPerWeek > 7) {
+    } else if (hardPerWeek > 7) {
       insights.push({
         category: "frequency",
         severity: "alert",
-        message: `Averaging ${avgPerWeek.toFixed(1)} workouts/week — that's more than once per day`,
+        message: `Averaging ${hardPerWeek.toFixed(1)} workouts/week — that's more than once per day`,
         recommendation: "Ensure adequate recovery. Rest days are when you get stronger.",
       });
     }

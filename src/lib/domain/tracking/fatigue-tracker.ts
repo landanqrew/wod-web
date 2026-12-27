@@ -1,6 +1,7 @@
 import type { WorkoutResult } from "../models/workout-result";
 import type { Workout } from "../models/workout";
 import type { Muscle } from "../models/body";
+import { isEasyCardio } from "../cardio/easy-cardio";
 import { getMovement } from "../movements/library";
 import { filterByDateRange } from "./history";
 
@@ -34,7 +35,7 @@ export interface FatigueReport {
   weeklyRpeAvg: number | null;
   /** Rolling 30-day average RPE */
   monthlyRpeAvg: number | null;
-  /** Recent workouts count (last 7 days) */
+  /** Recent workouts count (last 7 days), easy cardio included */
   recentWorkoutCount: number;
   /** Training load direction: increasing, steady, decreasing */
   loadTrend: "increasing" | "steady" | "decreasing" | "insufficient_data";
@@ -71,6 +72,7 @@ export function muscleLoadAdvice(
   const daysByMuscle = new Map<Muscle, Set<string>>();
 
   for (const result of results) {
+    if (isEasyCardio(result)) continue;
     const localDay = localDateInTimeZone(new Date(result.performedAt), timeZone);
     if (!recentDays.has(localDay)) continue;
     const resultMuscles = new Set(
@@ -104,7 +106,8 @@ function localDateInTimeZone(date: Date, timeZone: string): string {
 }
 
 /**
- * Tracks fatigue indicators and recovery status from training data.
+ * Tracks fatigue indicators and recovery status from training data. Easy cardio
+ * is left out: it would inflate the workload and dilute the RPE of hard work.
  */
 export class FatigueTracker {
   /** @param results the athlete's full logged history */
@@ -119,12 +122,14 @@ export class FatigueTracker {
     // Fetch last 30 days of data
     const monthStart = new Date(now);
     monthStart.setDate(monthStart.getDate() - 30);
-    const monthResults = filterByDateRange(this.results, monthStart.toISOString(), now.toISOString());
+    const allMonthResults = filterByDateRange(this.results, monthStart.toISOString(), now.toISOString());
+    const monthResults = allMonthResults.filter((r) => !isEasyCardio(r));
 
     // Fetch last 7 days
     const weekStart = new Date(now);
     weekStart.setDate(weekStart.getDate() - 7);
-    const weekResults = monthResults.filter((r) => new Date(r.performedAt) >= weekStart);
+    const inWeek = (r: WorkoutResult) => new Date(r.performedAt) >= weekStart;
+    const weekResults = monthResults.filter(inWeek);
 
     const insights: FatigueInsight[] = [];
 
@@ -167,7 +172,7 @@ export class FatigueTracker {
       rpeTrend,
       weeklyRpeAvg,
       monthlyRpeAvg,
-      recentWorkoutCount: weekResults.length,
+      recentWorkoutCount: allMonthResults.filter(inWeek).length,
       loadTrend,
     };
   }

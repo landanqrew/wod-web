@@ -23,8 +23,14 @@ there.
 ## Consequences
 
 The Recovery Window ignores Cardio, since it counts strength work only
-(ADR-0003). Fatigue still counts a Cardio workout like any other, so several
-easy sessions in a week can trip its workload warning; that needs its own fix.
+(ADR-0003). Fatigue ignores easy Cardio: Zone 1 or 2 unless it was rated RPE 7
+or higher, or RPE 4 and under when no zone was set. Counting it would raise
+workload warnings over easy days and dilute the RPE of hard ones. Harder Cardio
+counts like any other workout.
+
+Weekly Zone 2 minutes are a rolling 7 days against a target the athlete sets
+(150 by default). The zone is the one aimed for, copied onto the result, since
+average heart rate can't be placed in a zone without the athlete's max.
 
 Cardio is offered to athletes training alone. The class editor leaves it out for
 now, though nothing in the model prevents it.
