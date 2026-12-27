@@ -96,6 +96,8 @@ export const athletes = pgTable(
     bodyweight: integer("bodyweight"),
     /** TrainingExperience; optional, only used to estimate starting loads. */
     experience: text("experience"),
+    /** Weekly Zone 2 minutes; null means the default target. */
+    zone2Target: integer("zone2_target"),
     notes: text("notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -367,6 +369,7 @@ export const workoutResults = pgTable(
     totalReps: integer("total_reps"),
     totalCalories: integer("total_calories"),
     totalDistance: integer("total_distance"),
+    averageHeartRate: integer("average_heart_rate"),
     rpe: numeric("rpe", { precision: 3, scale: 1 }),
     rx: boolean("rx").notNull().default(false),
     scalingTier: text("scaling_tier"),

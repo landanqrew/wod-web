@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus, Plus } from "lucide-react";
 import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@/components/log-fields";
+import { CardioEntryFields, CardioMovementSelect, ZoneSelect } from "@/components/cardio-fields";
 import { IntervalPresetPicker } from "@/components/interval-preset-picker";
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { SidePane } from "@/components/ui/side-pane";
 import { logPastWorkoutAction } from "@/lib/actions/training";
 import { DifficultyTier } from "@/lib/domain/models/movement";
 import { intervalDefaults, type IntervalPreset } from "@/lib/domain/intervals";
-import { ScoreType, WorkoutFormat } from "@/lib/domain/models/workout";
+import { ScoreType, WorkoutFormat, type HeartRateZone } from "@/lib/domain/models/workout";
 import { getAllMovements } from "@/lib/domain/movements/library";
 import {
   createPickedLine,
@@ -24,6 +25,12 @@ import {
   MAX_MOVEMENT_LINES,
   type MovementLine,
 } from "@/lib/domain/tracking/movement-lines";
+import {
+  cardioMovementResult,
+  changeCardioMovement,
+  createCardioEntry,
+  readCardioEntry,
+} from "@/lib/domain/tracking/cardio-entry";
 import { formatLabel } from "@/lib/format";
 import { PAST_WORKOUT_FORMATS, pastWorkoutScoreType, type PastWorkoutField } from "@/lib/training/past-workout";
 
@@ -34,6 +41,8 @@ const FIELD_LABELS: Record<PastWorkoutField, string> = {
   workInterval: "Work (sec)",
   restInterval: "Rest (sec)",
 };
+
+const DEFAULT_CARDIO_MOVEMENT = "run";
 
 const TABATA_DEFAULTS = { rounds: "8", workInterval: "20", restInterval: "10" };
 
@@ -67,6 +76,11 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
   const [answers, setAnswers] = React.useState<Partial<Record<PastWorkoutField, string>>>({});
   const [score, setScore] = React.useState<Record<string, string>>({});
   const [lines, setLines] = React.useState<MovementLine[]>([]);
+  const [cardioMovementId, setCardioMovementId] = React.useState(DEFAULT_CARDIO_MOVEMENT);
+  const [cardioZone, setCardioZone] = React.useState<HeartRateZone | undefined>();
+  const [cardioEntry, setCardioEntry] = React.useState(() =>
+    createCardioEntry(DEFAULT_CARDIO_MOVEMENT),
+  );
   const [rpe, setRpe] = React.useState<number | undefined>();
   const [rx, setRx] = React.useState(true);
   const [tier, setTier] = React.useState<DifficultyTier>(DifficultyTier.Intermediate);
@@ -74,7 +88,9 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
 
   const { fields } = PAST_WORKOUT_FORMATS[format];
   const scoreType = pastWorkoutScoreType(format, preset);
-  const asksForScore = scoreType !== ScoreType.None && scoreType !== ScoreType.Load;
+  const isCardio = format === WorkoutFormat.Cardio;
+  const asksForScore =
+    !isCardio && scoreType !== ScoreType.None && scoreType !== ScoreType.Load;
   const scored = asksForScore ? scoreFields(scoreType, score) : {};
   const setsWhenBlank = impliedSets(format, {
     rounds: Number(answers.rounds),
@@ -114,17 +130,23 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
     );
   }
 
+  function chooseCardioMovement(movementId: string) {
+    setCardioEntry(changeCardioMovement(cardioEntry, cardioMovementId, movementId));
+    setCardioMovementId(movementId);
+  }
+
   async function save() {
     if (!date || date > today) {
       toast.error("Pick a date that isn't in the future");
       return;
     }
-    if (lines.length === 0) {
+    if (!isCardio && lines.length === 0) {
       toast.error("Add at least one movement");
       return;
     }
     setPending(true);
     try {
+      const cardioScore = isCardio ? readCardioEntry(cardioEntry) : undefined;
       const { result: _result, prs } = await logPastWorkoutAction({
         performedAt: performedAt(date),
         format,
@@ -133,10 +155,13 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           fields.map((field) => [field, answers[field] ? Number(answers[field]) : undefined]),
         ),
         ...scored,
-        movementResults: linesToResults(lines, rx, setsWhenBlank),
+        ...cardioScore,
+        movementResults: cardioScore
+          ? [cardioMovementResult(cardioMovementId, cardioScore, cardioZone)]
+          : linesToResults(lines, rx, setsWhenBlank),
         rpe,
-        rx,
-        scalingTier: rx ? undefined : tier,
+        rx: isCardio || rx,
+        scalingTier: isCardio || rx ? undefined : tier,
         notes: notes || undefined,
       });
       announceResult(prs, formatLabel(format));
@@ -217,23 +242,41 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
           />
         ) : null}
 
-        <div className="flex flex-col gap-2">
-          <Label>Movements</Label>
-          <MovementLinesEditor lines={lines} onChange={setLines} impliedSets={setsWhenBlank} />
-          {lines.length < MAX_MOVEMENT_LINES ? (
-            <MovementPicker
-              onPick={(movementId) =>
-                setLines((prev) => [
-                  ...prev,
-                  createPickedLine(movementId, prefillTiming(preset, answers)),
-                ])
-              }
+        {isCardio ? (
+          <>
+            <FieldRow label="Movement">
+              <CardioMovementSelect value={cardioMovementId} onChange={chooseCardioMovement} />
+            </FieldRow>
+            <FieldRow label="Heart rate zone" hint="Zone 2 counts toward your weekly minutes">
+              <ZoneSelect value={cardioZone} onChange={setCardioZone} />
+            </FieldRow>
+            <CardioEntryFields
+              movementId={cardioMovementId}
+              entry={cardioEntry}
+              onChange={setCardioEntry}
             />
-          ) : null}
-        </div>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <Label>Movements</Label>
+            <MovementLinesEditor lines={lines} onChange={setLines} impliedSets={setsWhenBlank} />
+            {lines.length < MAX_MOVEMENT_LINES ? (
+              <MovementPicker
+                onPick={(movementId) =>
+                  setLines((prev) => [
+                    ...prev,
+                    createPickedLine(movementId, prefillTiming(preset, answers)),
+                  ])
+                }
+              />
+            ) : null}
+          </div>
+        )}
 
         <RpePicker value={rpe} onChange={setRpe} />
-        <RxFields rx={rx} onRxChange={setRx} tier={tier} onTierChange={setTier} />
+        {isCardio ? null : (
+          <RxFields rx={rx} onRxChange={setRx} tier={tier} onTierChange={setTier} />
+        )}
 
         <FieldRow label="Notes">
           <Textarea

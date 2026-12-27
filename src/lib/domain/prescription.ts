@@ -1,4 +1,5 @@
 import { Sex } from "./models/athlete";
+import { DEFAULT_CARDIO_MINUTES } from "./cardio/cardio";
 import { Modality } from "./models/body";
 import type { Movement } from "./models/movement";
 import { hasOneRepMaxModel } from "./strength/one-rep-max";
@@ -21,6 +22,9 @@ export function createMovementPrescription(
     movementId: movement.id,
     movement,
   };
+  if (format === WorkoutFormat.Cardio) {
+    return { ...prescription, duration: DEFAULT_CARDIO_MINUTES * 60 };
+  }
   const defaultLoad =
     sex === Sex.Male ? movement.defaultLoadMale : movement.defaultLoadFemale;
 
@@ -56,6 +60,9 @@ export function createProgrammedMovementPrescription(
     movementId: movement.id,
     movement,
   };
+  if (format === WorkoutFormat.Cardio) {
+    return { ...prescription, duration: DEFAULT_CARDIO_MINUTES * 60 };
+  }
 
   switch (movement.loadType) {
     case "bodyweight":

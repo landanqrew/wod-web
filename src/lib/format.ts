@@ -19,6 +19,10 @@ export function formatInterval(seconds: number): string {
 
 export function parseClock(value: string): number | undefined {
   const parts = value.trim().split(":");
+  if (parts.length === 3) {
+    const [h, m, s] = parts.map(Number);
+    return [h, m, s].every(Number.isFinite) ? h * 3600 + m * 60 + s : undefined;
+  }
   if (parts.length === 2) {
     const m = Number(parts[0]);
     const s = Number(parts[1]);
@@ -50,6 +54,8 @@ export function formatScore(result: WorkoutResult): string {
       return result.totalCalories !== undefined ? `${result.totalCalories} cal` : EM_DASH;
     case ScoreType.Distance:
       return result.totalDistance !== undefined ? `${formatNumber(result.totalDistance)} m` : EM_DASH;
+    case ScoreType.Cardio:
+      return result.timeSeconds !== undefined ? formatSeconds(result.timeSeconds) : EM_DASH;
     case ScoreType.None:
       return "Completed";
     default:
@@ -112,7 +118,8 @@ export function prescriptionLine(p: MovementPrescription): string {
     : p.load !== undefined
       ? ` @ ${p.load} lb`
       : "";
-  return `${prefix}${name}${load}`;
+  const zone = p.heartRateZone ? ` in Zone ${p.heartRateZone}` : "";
+  return `${prefix}${name}${load}${zone}`;
 }
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -125,6 +132,7 @@ const FORMAT_LABELS: Record<string, string> = {
   strength: "Strength",
   chipper: "Chipper",
   ladder: "Ladder",
+  cardio: "Cardio",
 };
 
 export function formatLabel(format: WorkoutFormat | string): string {

@@ -7,6 +7,9 @@ import { Card, PageHeader } from "@/components/ui/card";
 import { Pill } from "@/components/ui/pill";
 import { WorkoutCard } from "@/components/workout-card";
 import { DeleteResultButton } from "./delete-result-button";
+import { ScoreType } from "@/lib/domain/models/workout";
+import type { WorkoutResult } from "@/lib/domain/models/workout-result";
+import { formatDistance, formatPace } from "@/lib/domain/cardio/pace";
 import { getMovement } from "@/lib/domain/movements/library";
 import { EM_DASH, formatDate, formatMovementAmount, formatPRValue, formatScore, TIER_LABELS } from "@/lib/format";
 
@@ -21,6 +24,7 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
     getPRs(athlete.id),
     result.classSessionId ? getClassSessionResultContext(result.classSessionId) : null,
   ]);
+  const isCardio = result.scoreType === ScoreType.Cardio;
   const earned = prs.filter((p) => p.workoutResultId === result.id);
 
   return (
@@ -45,11 +49,12 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
         <div className="flex flex-col gap-3.5">
           <Card className="flex flex-col gap-3 p-5">
             <div className="flex flex-col gap-1">
-              <span className="stat-key">Score</span>
+              <span className="stat-key">{isCardio ? "Time" : "Score"}</span>
               <span className="stat-value">{formatScore(result)}</span>
             </div>
+            {isCardio ? <CardioStats result={result} /> : null}
             <div className="flex flex-wrap gap-1.5">
-              {result.rx ? (
+              {isCardio ? null : result.rx ? (
                 <Pill tone="rx">Rx</Pill>
               ) : (
                 <Pill tone="scaled">{result.scalingTier ? TIER_LABELS[result.scalingTier] : "Scaled"}</Pill>
@@ -96,41 +101,63 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
             </Card>
           ) : null}
 
-          <Card className="p-5">
-            <h3 className="mb-2 text-[15px] font-bold">Movement log</h3>
-            {result.movementResults.length === 0 ? (
-              <p className="text-xs text-subtle">Nothing recorded per movement.</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="table-head-cell">Movement</th>
-                    <th className="table-head-cell text-right">Sets</th>
-                    <th className="table-head-cell text-right">Per set</th>
-                    <th className="table-head-cell text-right">Load</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.movementResults.map((m, i) => (
-                    <tr key={`${m.movementId}_${i}`} className="border-b border-border last:border-b-0">
-                      <td className="px-3 py-1.5">{getMovement(m.movementId)?.name ?? m.movementId}</td>
-                      <td className="px-3 py-1.5 text-right font-mono text-[13px]">
-                        {m.sets ?? <span className="text-subtle">{EM_DASH}</span>}
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-mono text-[13px] whitespace-nowrap">
-                        {formatMovementAmount(m)}
-                      </td>
-                      <td className="px-3 py-1.5 text-right font-mono text-[13px]">
-                        {m.load ? `${m.load} lb` : <span className="text-subtle">{EM_DASH}</span>}
-                      </td>
+          {isCardio ? null : (
+            <Card className="p-5">
+              <h3 className="mb-2 text-[15px] font-bold">Movement log</h3>
+              {result.movementResults.length === 0 ? (
+                <p className="text-xs text-subtle">Nothing recorded per movement.</p>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="table-head-cell">Movement</th>
+                      <th className="table-head-cell text-right">Sets</th>
+                      <th className="table-head-cell text-right">Per set</th>
+                      <th className="table-head-cell text-right">Load</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Card>
+                  </thead>
+                  <tbody>
+                    {result.movementResults.map((m, i) => (
+                      <tr key={`${m.movementId}_${i}`} className="border-b border-border last:border-b-0">
+                        <td className="px-3 py-1.5">{getMovement(m.movementId)?.name ?? m.movementId}</td>
+                        <td className="px-3 py-1.5 text-right font-mono text-[13px]">
+                          {m.sets ?? <span className="text-subtle">{EM_DASH}</span>}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono text-[13px] whitespace-nowrap">
+                          {formatMovementAmount(m)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono text-[13px]">
+                          {m.load ? `${m.load} lb` : <span className="text-subtle">{EM_DASH}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Card>
+          )}
         </div>
       </div>
     </>
+  );
+}
+
+function CardioStats({ result }: { result: WorkoutResult }) {
+  const { timeSeconds, totalDistance, averageHeartRate } = result;
+  const movementId = result.movementResults[0]?.movementId ?? "";
+  const stats = [
+    ["Distance", totalDistance ? formatDistance(totalDistance, movementId) : EM_DASH],
+    ["Avg pace", formatPace(movementId, timeSeconds, totalDistance) ?? EM_DASH],
+    ["Avg heart rate", averageHeartRate ? `${averageHeartRate} bpm` : EM_DASH],
+  ];
+  return (
+    <dl className="flex flex-col gap-1.5 text-[13px]">
+      {stats.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-3">
+          <dt className="text-muted-fg">{label}</dt>
+          <dd className="font-mono font-semibold">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

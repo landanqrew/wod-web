@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
 import { getMovement } from "@/lib/domain/movements/library";
+import { describeZone } from "@/lib/domain/cardio/cardio";
 import { formatInterval, formatLabel, titleCase } from "@/lib/format";
 import { ScoreType, WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,7 @@ export function WorkoutCard({
   ) => React.ReactNode;
   className?: string;
 }) {
+  const zone = workout.movements[0]?.heartRateZone;
   return (
     <div className={cn("rounded-2xl border border-border bg-card shadow-soft", className)}>
       <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
@@ -51,11 +53,15 @@ export function WorkoutCard({
             {formatInterval(workout.workInterval)} on / {formatInterval(workout.restInterval ?? 0)} off
           </Pill>
         ) : null}
-        <Pill tone="neutral">
-          Score: {workout.scoreType === ScoreType.None ? "Completion" : titleCase(workout.scoreType)}
-        </Pill>
+        {zone ? <Pill tone="neutral">Zone {zone}</Pill> : null}
+        {workout.format === WorkoutFormat.Cardio ? null : (
+          <Pill tone="neutral">
+            Score: {workout.scoreType === ScoreType.None ? "Completion" : titleCase(workout.scoreType)}
+          </Pill>
+        )}
       </div>
 
+      {zone ? <p className="px-5 pt-2.5 text-[13px] text-muted-fg">{describeZone(zone)}</p> : null}
       {workout.description ? (
         <p className="px-5 pt-2.5 text-[13px] text-muted-fg">{workout.description}</p>
       ) : null}

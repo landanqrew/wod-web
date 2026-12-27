@@ -1,7 +1,7 @@
 # Movement anatomy audit
 
 This document records the rules and representative evidence used to classify all
-104 entries in `MOVEMENT_LIBRARY`. It is a maintenance guide, not medical advice.
+108 entries in `MOVEMENT_LIBRARY`. It is a maintenance guide, not medical advice.
 
 ## Classification rules
 
@@ -34,6 +34,8 @@ This document records the rules and representative evidence used to classify all
 | Turkish get-up | Classification includes the changing lower-body, trunk, and bilateral shoulder demands across all seven stages rather than treating it as a simple press. | [Turkish get-up shoulder activity by stage](https://pubmed.ncbi.nlm.nih.gov/30691756/) |
 | Isolation accessories | Curls, raises, flyes, pullovers and triceps extensions keep only the target muscle as prime; grip and stabilizers are secondary. A held implement loads the shoulder, elbow and wrist. Curls, reverse flyes and pullovers report Pull; raises, flyes and extensions report Push, so balance reporting stays on the existing six patterns. These carry the `isolation` tag and are never chosen for generated WODs. | [Nippard tier lists](https://barbend.com/jeff-nippard-ranks-best-and-worst-biceps-exercises) |
 | Hip thrusts and bridges | Glutes are prime through hip extension; hamstrings, quads and adductors assist. The bar rests on the hips, so the spine, hips and knees are loaded but the upper limbs are not. | [Nippard glute tier list](https://barbend.com/news/jeff-nippard-best-glute-exercises/) |
+
+| Walking, outdoor cycling, elliptical and swimming | Walking uses the running prime movers without the impact, so the spine is not counted as loaded. Outdoor cycling matches the bike erg, and the elliptical adds light trunk work. Swimming assumes freestyle: lats and shoulders pull, the trunk and glutes hold position, and the knees are not materially loaded. These carry the `steady_cardio` tag and are never chosen for generated WODs. | Derived from the running and ergometer families above; not yet checked against its own sources |
 
 ## Maintenance
 

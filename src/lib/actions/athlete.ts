@@ -13,7 +13,7 @@ import {
 } from "@/lib/training/profile";
 import { saveStrengthBasics } from "@/lib/training/strength";
 import { setMovementOptOut } from "@/lib/training/movement-opt-out";
-import { movementOptOutSchema } from "@/lib/validation";
+import { movementOptOutSchema, zone2TargetSchema } from "@/lib/validation";
 
 export async function completeOnboarding(raw: unknown) {
   const user = await getUser();
@@ -52,6 +52,19 @@ export async function updateEquipment(equipment: string[]) {
   await db
     .update(athletes)
     .set({ equipment, updatedAt: new Date() })
+    .where(eq(athletes.id, athlete.id));
+
+  revalidatePath("/", "layout");
+}
+
+/** Set the weekly Zone 2 minutes the signed-in athlete aims for. */
+export async function setZone2TargetAction(raw: unknown) {
+  const athlete = await getAthlete();
+  if (!athlete) redirect("/onboarding");
+
+  await db
+    .update(athletes)
+    .set({ zone2Target: zone2TargetSchema.parse(raw), updatedAt: new Date() })
     .where(eq(athletes.id, athlete.id));
 
   revalidatePath("/", "layout");

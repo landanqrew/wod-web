@@ -2,6 +2,8 @@ import { requireAthlete } from "@/lib/data/athlete";
 import { acwr, loadTrainingSnapshot } from "@/lib/data/analysis";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { DistributionBars, LineChart, RingGauge } from "@/components/charts";
+import { Zone2Card } from "@/components/zone2-card";
+import { DEFAULT_ZONE_2_TARGET, zone2Minutes } from "@/lib/domain/cardio/easy-cardio";
 import { InsightCard, toneFor } from "@/components/insight-card";
 import { getMovement } from "@/lib/domain/movements/library";
 import { formatLabel, formatShortDate, titleCase } from "@/lib/format";
@@ -91,10 +93,14 @@ export default async function InsightsPage() {
         </div>
 
         <div className="flex flex-col gap-3.5">
+          <Zone2Card
+            minutes={zone2Minutes(results)}
+            target={athlete.zone2Target ?? DEFAULT_ZONE_2_TARGET}
+          />
           <Card className="flex flex-col gap-3 p-5">
             <CardHeader
               title="Fatigue & recovery"
-              meta="RPE trend, workload ratio, consecutive days"
+              meta="RPE trend, workload ratio, consecutive days. Easy cardio isn't counted."
               className="px-0 pt-0"
             />
             <div className="flex items-center gap-4 rounded-xl border border-border bg-app p-3.5">

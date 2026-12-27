@@ -1,4 +1,4 @@
-import { ScoreType } from "./workout";
+import { ScoreType, type HeartRateZone } from "./workout";
 
 /**
  * A logged result from completing a workout.
@@ -33,6 +33,8 @@ export interface WorkoutResult {
   totalCalories?: number;
   /** Distance in meters (for distance-based scoring) */
   totalDistance?: number;
+  /** Average heart rate in bpm (for cardio) */
+  averageHeartRate?: number;
   /** Rate of Perceived Exertion (1-10 scale) */
   rpe?: number;
   /** Whether the workout was completed as prescribed */
@@ -64,6 +66,8 @@ export interface MovementResult {
   distance?: number;
   /** Duration in seconds per set */
   duration?: number;
+  /** Heart Rate Zone aimed for (cardio only) */
+  heartRateZone?: HeartRateZone;
   /** Whether this specific movement was performed as prescribed */
   rx: boolean;
 }

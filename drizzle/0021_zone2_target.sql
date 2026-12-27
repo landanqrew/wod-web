@@ -1,0 +1,1 @@
+ALTER TABLE "athletes" ADD COLUMN "zone2_target" integer;

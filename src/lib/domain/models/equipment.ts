@@ -21,6 +21,9 @@ export enum Equipment {
   SkiErg = "ski_erg",
   AssaultBike = "assault_bike",
   Treadmill = "treadmill",
+  Bicycle = "bicycle",
+  Elliptical = "elliptical",
+  Pool = "pool",
   // Other
   Box = "box",
   Rope = "rope",

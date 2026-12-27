@@ -35,6 +35,7 @@ export function findSubstitution(
   constraints: MovementConstraint | null,
   equipment: EquipmentInventory,
   optedOut?: ReadonlySet<string>,
+  isCandidate: (movement: Movement) => boolean = isWodMovement,
 ): SubstitutionResult {
   const originalCheck = checkMovement(movement, constraints, equipment, optedOut);
 
@@ -54,7 +55,7 @@ export function findSubstitution(
   // Walk the substitution chain
   for (const subId of movement.substitutions) {
     const candidate = getMovement(subId);
-    if (!candidate) continue;
+    if (!candidate || !isCandidate(candidate)) continue;
 
     const candidateCheck = checkMovement(candidate, constraints, equipment, optedOut);
     if (candidateCheck.allowed) {
@@ -71,7 +72,13 @@ export function findSubstitution(
   }
 
   // No direct substitute found -- broader library search by shared Muscle
-  const broadMatch = findBroadSubstitution(movement, constraints, equipment, optedOut);
+  const broadMatch = findBroadSubstitution(
+    movement,
+    constraints,
+    equipment,
+    optedOut,
+    isCandidate,
+  );
   if (broadMatch) {
     const broadCheck = checkMovement(broadMatch, constraints, equipment, optedOut);
     return {
@@ -97,6 +104,11 @@ export function findSubstitution(
   };
 }
 
+/** A walk or a swim can't stand in for one line of a mixed workout. */
+function isWodMovement(movement: Movement): boolean {
+  return !movement.tags.includes("steady_cardio");
+}
+
 /**
  * Search the full movement library for a substitute that shares at least one
  * Muscle with the original movement and passes all constraints.
@@ -110,7 +122,8 @@ function findBroadSubstitution(
   original: Movement,
   constraints: MovementConstraint | null,
   equipment: EquipmentInventory,
-  optedOut?: ReadonlySet<string>,
+  optedOut: ReadonlySet<string> | undefined,
+  isCandidate: (movement: Movement) => boolean,
 ): Movement | null {
   const originalMuscles = new Set([
     ...original.primaryMuscles,
@@ -127,7 +140,7 @@ function findBroadSubstitution(
   const candidates: Array<{ movement: Movement; score: number }> = [];
 
   for (const candidate of getAllMovements()) {
-    if (alreadyTried.has(candidate.id)) continue;
+    if (alreadyTried.has(candidate.id) || !isCandidate(candidate)) continue;
 
     const sharedMuscles = [
       ...candidate.primaryMuscles,

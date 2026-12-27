@@ -82,6 +82,7 @@ export function rowToAthlete(
     notes: opt(row.notes),
     bodyweight: opt(row.bodyweight),
     experience: opt(row.experience) as TrainingExperience | undefined,
+    zone2Target: opt(row.zone2Target),
     optedOutMovements: new Set(optedOutMovementIds),
   };
 }
@@ -147,6 +148,7 @@ export function rowToResult(row: ResultRow): WorkoutResult {
     totalReps: opt(row.totalReps),
     totalCalories: opt(row.totalCalories),
     totalDistance: opt(row.totalDistance),
+    averageHeartRate: opt(row.averageHeartRate),
     rpe: row.rpe === null ? undefined : Number(row.rpe),
     rx: row.rx,
     scalingTier: opt(row.scalingTier),
@@ -172,6 +174,7 @@ export function resultToRow(result: WorkoutResult): typeof workoutResults.$infer
     totalReps: result.totalReps ?? null,
     totalCalories: result.totalCalories ?? null,
     totalDistance: result.totalDistance ?? null,
+    averageHeartRate: result.averageHeartRate ?? null,
     rpe: result.rpe === undefined ? null : String(result.rpe),
     rx: result.rx,
     scalingTier: result.scalingTier ?? null,

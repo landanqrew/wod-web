@@ -116,4 +116,34 @@ describe("logging a past workout", () => {
       ),
     ).rejects.toThrow();
   });
+
+  it("stores a cardio workout with its distance and heart rate, and sets no PR", async () => {
+    const { result, prs } = await logPastWorkoutForAthlete(
+      athleteId,
+      {
+        performedAt: yesterday,
+        format: WorkoutFormat.Cardio,
+        timeSeconds: 2700,
+        totalDistance: 8047,
+        averageHeartRate: 128,
+        rx: true,
+        movementResults: [{ movementId: "run", duration: 2700, distance: 8047, heartRateZone: 2, rx: true }],
+      },
+      now,
+    );
+
+    expect(prs).toEqual([]);
+    expect(await getResult(athleteId, result.id)).toMatchObject({
+      scoreType: ScoreType.Cardio,
+      timeSeconds: 2700,
+      totalDistance: 8047,
+      averageHeartRate: 128,
+      movementResults: [{ movementId: "run", heartRateZone: 2 }],
+    });
+    expect(await getWorkout(result.workoutId)).toMatchObject({
+      name: "CARDIO: Run",
+      format: WorkoutFormat.Cardio,
+      movements: [{ movementId: "run", duration: 2700, distance: 8047, heartRateZone: 2 }],
+    });
+  });
 });

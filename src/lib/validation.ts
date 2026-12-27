@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { WorkoutFormat, ScoreType, SessionBlockType } from "@/lib/domain/models/workout";
+import { MAX_CARDIO_MINUTES } from "@/lib/domain/cardio/cardio";
+import { MAX_DISTANCE_METERS, MAX_TIME_SECONDS } from "@/lib/domain/tracking/cardio-entry";
 import { intervalDefaults, intervalMinutes, IntervalPreset } from "@/lib/domain/intervals";
 import { Sex, TrainingExperience } from "@/lib/domain/models/athlete";
 import { Equipment } from "@/lib/domain/models/equipment";
@@ -14,12 +16,15 @@ import {
 const enumOf = <T extends Record<string, string>>(e: T) =>
   z.enum(Object.values(e) as [string, ...string[]]);
 
+const heartRateZoneSchema = z.literal([1, 2, 3, 4, 5]);
+
 export const prescriptionSchema = z.object({
   movementId: z.string().min(1),
   reps: z.number().int().nonnegative().optional(),
   load: z.number().nonnegative().optional(),
   distance: z.number().nonnegative().optional(),
   duration: z.number().nonnegative().optional(),
+  heartRateZone: heartRateZoneSchema.optional(),
   calories: z.number().nonnegative().optional(),
   percentOfMax: z.number().int().min(30).max(100).optional(),
   notes: z.string().max(400).optional(),
@@ -89,6 +94,7 @@ const programmedFormatFields: Record<
   [WorkoutFormat.Strength]: ["rounds"],
   [WorkoutFormat.Chipper]: ["timeCap"],
   [WorkoutFormat.Ladder]: ["timeCap"],
+  [WorkoutFormat.Cardio]: [],
 };
 
 export const programmedWorkoutSchema = workoutSchema
@@ -148,6 +154,9 @@ export const generateOptionsSchema = z
     restInterval: z.number().int().nonnegative().max(3600).optional(),
     intervalPreset: enumOf(IntervalPreset).optional(),
     excludeMovements: z.array(z.string()).optional(),
+    cardioMovementId: z.string().min(1).optional(),
+    cardioMinutes: z.number().int().min(1).max(MAX_CARDIO_MINUTES).optional(),
+    heartRateZone: heartRateZoneSchema.optional(),
   })
   .superRefine((options, context) => {
     const allowed = new Set(
@@ -199,8 +208,9 @@ export const movementResultSchema = z.object({
   sets: z.number().int().positive().max(1000).optional(),
   reps: z.number().int().nonnegative().max(10000).optional(),
   calories: z.number().nonnegative().max(10_000).optional(),
-  distance: z.number().nonnegative().max(200_000).optional(),
-  duration: z.number().nonnegative().max(86_400).optional(),
+  distance: z.number().nonnegative().max(MAX_DISTANCE_METERS).optional(),
+  duration: z.number().nonnegative().max(MAX_TIME_SECONDS).optional(),
+  heartRateZone: heartRateZoneSchema.optional(),
   rx: z.boolean(),
 });
 
@@ -238,13 +248,14 @@ export const logResultSchema = z.object({
   workoutId: z.string().min(1),
   performedAt: z.string().min(4),
   scoreType: enumOf(ScoreType),
-  timeSeconds: z.number().int().nonnegative().max(86_400).optional(),
+  timeSeconds: z.number().int().nonnegative().max(MAX_TIME_SECONDS).optional(),
   roundsCompleted: z.number().int().nonnegative().max(1000).optional(),
   partialReps: z.number().int().nonnegative().max(1000).optional(),
   peakLoad: z.number().int().nonnegative().max(2000).optional(),
   totalReps: z.number().int().nonnegative().max(100_000).optional(),
   totalCalories: z.number().int().nonnegative().max(10_000).optional(),
-  totalDistance: z.number().int().nonnegative().max(200_000).optional(),
+  totalDistance: z.number().int().nonnegative().max(MAX_DISTANCE_METERS).optional(),
+  averageHeartRate: z.number().int().min(30).max(250).optional(),
   rpe: z.number().min(1).max(10).optional(),
   rx: z.boolean(),
   scalingTier: enumOf(DifficultyTier).optional(),
@@ -395,6 +406,8 @@ export type SaveSessionInput = z.infer<typeof saveSessionSchema>;
 export type GymInput = z.infer<typeof gymInputSchema>;
 export type MembershipGrantInput = z.infer<typeof membershipGrantSchema>;
 export type GymClassInput = z.infer<typeof gymClassInputSchema>;
+
+export const zone2TargetSchema = z.number().int().min(10).max(2000);
 
 export const movementOptOutSchema = z.object({
   movementId: z.string().min(1),

@@ -1,6 +1,6 @@
 import { Sex, type Athlete } from "../models/athlete";
 import { WorkoutFormat, type Workout } from "../models/workout";
-import { getAllMovements } from "../movements";
+import { getAllMovements, getMovement } from "../movements";
 import { personaliseWorkout } from "../personalisation";
 import {
   programWorkout,
@@ -18,13 +18,14 @@ export function generateWorkout(
   options: GenerateOptions,
   strength?: StrengthProfile,
 ): Workout {
+  const equipment = equipmentFor(athlete, options.cardioMovementId);
   // Preserve the legacy solo selector's candidate pool. Programming itself stays
   // athlete-independent; the compatibility facade passes only Movement IDs.
   const legacyAllowedIds = new Set(
     filterAllowedMovements(
       getAllMovements(),
       mergeConstraints(athlete.impediments),
-      athlete.equipment,
+      equipment,
       athlete.optedOutMovements,
     ).map(({ id }) => id),
   );
@@ -35,7 +36,7 @@ export function generateWorkout(
 
   const programmedWorkout = programWorkout(
     {
-      floor: { availableEquipment: athlete.equipment },
+      floor: { availableEquipment: equipment },
       avoidedMuscles: new Set(),
     },
     {
@@ -45,7 +46,13 @@ export function generateWorkout(
     },
   );
 
-  return personaliseWorkout(programmedWorkout, { ...athlete, strength }).workout;
+  return personaliseWorkout(programmedWorkout, { ...athlete, equipment, strength }).workout;
+}
+
+/** Choosing to swim says there is a pool, whether or not the profile lists one. */
+function equipmentFor(athlete: Athlete, cardioMovementId?: string): Athlete["equipment"] {
+  const chosen = cardioMovementId ? getMovement(cardioMovementId) : undefined;
+  return new Set([...athlete.equipment, ...(chosen?.equipment ?? [])]);
 }
 
 function getSoloCalorieTarget(format: WorkoutFormat, sex: Sex): number {

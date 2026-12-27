@@ -32,6 +32,7 @@ export const PAST_WORKOUT_FORMATS: Record<
   [WorkoutFormat.Strength]: { fields: [], scoreType: ScoreType.Load },
   [WorkoutFormat.Chipper]: { fields: ["timeCap"], scoreType: ScoreType.Time },
   [WorkoutFormat.Ladder]: { fields: ["timeCap"], scoreType: ScoreType.Time },
+  [WorkoutFormat.Cardio]: { fields: [], scoreType: ScoreType.Cardio },
 };
 
 /** A 4x4 is judged on completing it, RPE and notes, so it takes no score. */

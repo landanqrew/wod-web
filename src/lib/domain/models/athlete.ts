@@ -38,6 +38,8 @@ export interface Athlete {
   bodyweight?: number;
   /** Lifting background, if the athlete shared it */
   experience?: TrainingExperience;
+  /** Weekly Zone 2 minutes to aim for; a default applies when unset */
+  zone2Target?: number;
   /** Movement IDs the athlete opted out of; Personalisation never assigns these. */
   optedOutMovements?: ReadonlySet<string>;
 }
