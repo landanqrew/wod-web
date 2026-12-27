@@ -6,6 +6,7 @@ import {
   describeZone,
   getCardioMovements,
   MAX_CARDIO_MINUTES,
+  parseCardioMinutes,
   ZONES,
 } from "@/lib/domain/cardio/cardio";
 import { formatPace, type DistanceUnit } from "@/lib/domain/cardio/pace";
@@ -55,6 +56,7 @@ export function CardioMovementSelect({
   );
 }
 
+/** Reports only usable minutes; the raw text shows until the field loses focus. */
 export function MinutesInput({
   value,
   onChange,
@@ -62,6 +64,14 @@ export function MinutesInput({
   value: number;
   onChange: (minutes: number) => void;
 }) {
+  const [draft, setDraft] = React.useState<string | null>(null);
+
+  function type(text: string) {
+    setDraft(text);
+    const minutes = parseCardioMinutes(text);
+    if (minutes !== undefined) onChange(minutes);
+  }
+
   return (
     <Input
       aria-label="Minutes"
@@ -69,8 +79,9 @@ export function MinutesInput({
       min={1}
       max={MAX_CARDIO_MINUTES}
       className="font-mono"
-      value={value || ""}
-      onChange={(event) => onChange(Number(event.target.value))}
+      value={draft ?? value}
+      onChange={(event) => type(event.target.value)}
+      onBlur={() => setDraft(null)}
     />
   );
 }

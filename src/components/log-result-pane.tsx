@@ -90,8 +90,8 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
         ...scored,
         ...cardioScore,
         rpe,
-        rx,
-        scalingTier: rx ? undefined : tier,
+        rx: isCardio || rx,
+        scalingTier: isCardio || rx ? undefined : tier,
         movementResults,
         loadFeedback: Object.entries(feedback).flatMap(([movementId, value]) => {
           const heaviest = heaviestPerMovement({ movementResults }).find(

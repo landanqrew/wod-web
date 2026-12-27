@@ -15,7 +15,7 @@ import { buildSession } from "../generator/session-builder";
 import { generateWorkout } from "../generator/workout-generator";
 import { personaliseWorkout } from "../personalisation";
 import { generateOptionsSchema, workoutSchema } from "@/lib/validation";
-import { cardioMinutes, getCardioMovements } from "./cardio";
+import { cardioMinutes, getCardioMovements, parseCardioMinutes } from "./cardio";
 
 const athlete = createAthlete("ath", "Test", Sex.Male, [Equipment.Rower]);
 const kneeInjury: Impediment = {
@@ -46,6 +46,20 @@ describe("cardio movements", () => {
     const ids = getCardioMovements().map(({ id }) => id);
     expect(ids).toEqual(expect.arrayContaining(["run", "walk", "bike", "swim", "row"]));
     expect(ids).not.toContain("double_under");
+  });
+});
+
+describe("typed minutes", () => {
+  it.each([
+    ["45", 45],
+    ["22.5", 23],
+    ["200", 180],
+    ["0", 1],
+    ["-5", 1],
+    ["", undefined],
+    ["abc", undefined],
+  ])("reads %j as %s", (text, minutes) => {
+    expect(parseCardioMinutes(text)).toBe(minutes);
   });
 });
 

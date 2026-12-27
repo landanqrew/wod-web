@@ -24,6 +24,7 @@ import {
 } from "@/lib/domain/tracking/movement-lines";
 import {
   cardioMovementResult,
+  changeCardioMovement,
   createCardioEntry,
   readCardioEntry,
 } from "@/lib/domain/tracking/cardio-entry";
@@ -89,9 +90,8 @@ function LogPastWorkoutPane({ onClose }: { onClose: () => void }) {
   }
 
   function chooseCardioMovement(movementId: string) {
+    setCardioEntry(changeCardioMovement(cardioEntry, cardioMovementId, movementId));
     setCardioMovementId(movementId);
-    const { distanceUnit } = createCardioEntry(movementId);
-    setCardioEntry((prev) => ({ ...prev, distanceUnit }));
   }
 
   async function save() {

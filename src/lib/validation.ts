@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { WorkoutFormat, ScoreType, SessionBlockType } from "@/lib/domain/models/workout";
 import { MAX_CARDIO_MINUTES } from "@/lib/domain/cardio/cardio";
+import { MAX_DISTANCE_METERS, MAX_TIME_SECONDS } from "@/lib/domain/tracking/cardio-entry";
 import { Sex, TrainingExperience } from "@/lib/domain/models/athlete";
 import { Equipment } from "@/lib/domain/models/equipment";
 import { Joint, Modality, MovementPattern, Muscle } from "@/lib/domain/models/body";
@@ -172,8 +173,8 @@ export const movementResultSchema = z.object({
   sets: z.number().int().positive().max(1000).optional(),
   reps: z.number().int().nonnegative().max(10000).optional(),
   calories: z.number().nonnegative().max(10_000).optional(),
-  distance: z.number().nonnegative().max(200_000).optional(),
-  duration: z.number().nonnegative().max(86_400).optional(),
+  distance: z.number().nonnegative().max(MAX_DISTANCE_METERS).optional(),
+  duration: z.number().nonnegative().max(MAX_TIME_SECONDS).optional(),
   heartRateZone: heartRateZoneSchema.optional(),
   rx: z.boolean(),
 });
@@ -212,13 +213,13 @@ export const logResultSchema = z.object({
   workoutId: z.string().min(1),
   performedAt: z.string().min(4),
   scoreType: enumOf(ScoreType),
-  timeSeconds: z.number().int().nonnegative().max(86_400).optional(),
+  timeSeconds: z.number().int().nonnegative().max(MAX_TIME_SECONDS).optional(),
   roundsCompleted: z.number().int().nonnegative().max(1000).optional(),
   partialReps: z.number().int().nonnegative().max(1000).optional(),
   peakLoad: z.number().int().nonnegative().max(2000).optional(),
   totalReps: z.number().int().nonnegative().max(100_000).optional(),
   totalCalories: z.number().int().nonnegative().max(10_000).optional(),
-  totalDistance: z.number().int().nonnegative().max(200_000).optional(),
+  totalDistance: z.number().int().nonnegative().max(MAX_DISTANCE_METERS).optional(),
   averageHeartRate: z.number().int().min(30).max(250).optional(),
   rpe: z.number().min(1).max(10).optional(),
   rx: z.boolean(),

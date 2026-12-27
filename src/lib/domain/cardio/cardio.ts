@@ -38,6 +38,13 @@ export function getCardioMovements(): Movement[] {
   return getAllMovements().filter(isCardioMovement);
 }
 
+/** Whole minutes within the allowed range, or undefined when nothing usable was typed. */
+export function parseCardioMinutes(value: string): number | undefined {
+  const minutes = Math.round(Number(value));
+  if (!value.trim() || !Number.isFinite(minutes)) return undefined;
+  return Math.min(MAX_CARDIO_MINUTES, Math.max(1, minutes));
+}
+
 /** Whole minutes a Cardio workout is prescribed for; undefined for any other format. */
 export function cardioMinutes({ format, movements }: Workout): number | undefined {
   const seconds = format === WorkoutFormat.Cardio ? movements[0]?.duration : undefined;

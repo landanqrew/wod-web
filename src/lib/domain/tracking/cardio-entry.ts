@@ -14,6 +14,10 @@ export interface CardioEntry {
 
 type CardioScore = Pick<WorkoutResult, "timeSeconds" | "totalDistance" | "averageHeartRate">;
 
+/** The most one logged result can hold. */
+export const MAX_DISTANCE_METERS = 1_000_000;
+export const MAX_TIME_SECONDS = 86_400;
+
 const HEART_RATE_RANGE = { min: 30, max: 250 };
 
 /** A bare number means minutes: nobody logs a 45-second run. */
@@ -33,9 +37,13 @@ export function readCardioDistance(value: string, unit: DistanceUnit): number | 
 export function readCardioEntry(entry: CardioEntry): CardioScore {
   const timeSeconds = readCardioTime(entry.time);
   if (timeSeconds === undefined) throw new LineError("Enter your time in minutes or as mm:ss");
+  if (timeSeconds > MAX_TIME_SECONDS) throw new LineError("Time can be at most 24 hours");
 
   const totalDistance = readCardioDistance(entry.distance, entry.distanceUnit);
   if (entry.distance.trim() && totalDistance === undefined) throw new LineError("Check the distance");
+  if (totalDistance !== undefined && totalDistance > MAX_DISTANCE_METERS) {
+    throw new LineError("Distance can be at most 1,000 km (621 mi)");
+  }
 
   return { timeSeconds, totalDistance, averageHeartRate: readHeartRate(entry.heartRate) };
 }
@@ -73,4 +81,13 @@ export function createCardioEntry(movementId: string, seconds?: number): CardioE
     distanceUnit: defaultDistanceUnit(movementId),
     heartRate: "",
   };
+}
+
+/**
+ * Follow a change of movement. The unit moves to the new movement's usual one only
+ * while nothing depends on it: no distance typed, and no unit picked by hand.
+ */
+export function changeCardioMovement(entry: CardioEntry, from: string, to: string): CardioEntry {
+  const untouched = !entry.distance.trim() && entry.distanceUnit === defaultDistanceUnit(from);
+  return untouched ? { ...entry, distanceUnit: defaultDistanceUnit(to) } : entry;
 }
