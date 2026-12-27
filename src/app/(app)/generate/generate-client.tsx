@@ -63,6 +63,12 @@ const INTERVAL_FIELDS = [
   { field: "restInterval", label: "Rest (sec)", min: 0, max: 3600 },
 ] as const;
 
+/** Why a Strength workout came back shorter than asked for; null when it didn't. */
+function shortStrengthNote(actual: number, requested: number): string | null {
+  if (actual >= requested) return null;
+  return `Only ${actual} of ${requested} movements: nothing else suited to strength work fits your equipment, impediments and opt-outs.`;
+}
+
 export function GenerateClient({
   benchmarks,
   constraintNote,
@@ -108,6 +114,7 @@ export function GenerateClient({
   const [session, setSession] = React.useState<TrainingSession | null>(null);
   const [logging, setLogging] = React.useState(false);
   const [loggingFinisher, setLoggingFinisher] = React.useState(false);
+  const [shortNote, setShortNote] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   // Phones only: once there's a workout, the settings fold away behind it.
@@ -148,6 +155,7 @@ export function GenerateClient({
   function reset(workout: Workout, nextFinisher: Workout | null = null) {
     setBase(workout);
     setFinisher(nextFinisher);
+    setShortNote(null);
     setTiers(null);
     setTier(DifficultyTier.Rx);
     setSession(null);
@@ -222,6 +230,9 @@ export function GenerateClient({
         ...(format === WorkoutFormat.Interval ? { ...interval, intervalPreset: preset } : {}),
       });
       reset(workout, nextFinisher);
+      if (format === WorkoutFormat.Strength) {
+        setShortNote(shortStrengthNote(workout.movements.length, movementCount));
+      }
     } catch {
       toast.error("Could not generate a workout with those constraints");
     } finally {
@@ -492,6 +503,11 @@ export function GenerateClient({
             </Card>
           ) : (
             <>
+              {shortNote ? (
+                <p className="rounded-lg border border-dashed border-warn/35 bg-warn/8 px-3 py-2.5 text-xs text-warn">
+                  {shortNote}
+                </p>
+              ) : null}
               <WorkoutCard
                 workout={active}
                 headerRight={

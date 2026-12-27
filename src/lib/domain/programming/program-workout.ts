@@ -16,6 +16,7 @@ import {
   STRENGTH_SETS,
 } from "../prescription";
 import { filterAllowedMovements } from "../scaling";
+import { isBodyweightStrength, isLoadedStrength } from "../strength/strength-movements";
 import { isCardioMovement } from "../cardio/cardio";
 import {
   asTimedEffort,
@@ -267,31 +268,18 @@ const STRENGTH_PATTERN_ORDER = [
 ];
 
 /**
- * Strength work needs resistance that can keep going up: loaded Movements that
- * aren't conditioning pieces. Without enough of them (a bodyweight floor), fall
- * back to gymnastics strength work, never cardio or jumping.
+ * Loaded strength Movements only, even if that makes for a shorter workout.
+ * Bodyweight strength work stands in only when nothing loaded is available.
  */
-function strengthPool(pool: Movement[], count: number): Movement[] {
-  const loaded = pool.filter(
-    (movement) =>
-      movement.loadType === "weighted" &&
-      !movement.tags.includes("conditioning"),
-  );
-  if (loaded.length >= count) return loaded;
-  const bodyweightStrength = pool.filter(
-    (movement) =>
-      movement.loadType === "bodyweight" &&
-      movement.modality === Modality.Gymnastics &&
-      !movement.tags.some((tag) =>
-        ["high_impact", "plyometric", "conditioning"].includes(tag),
-      ),
-  );
-  return [...loaded, ...bodyweightStrength];
+function strengthPool(pool: Movement[]): Movement[] {
+  const loaded = pool.filter(isLoadedStrength);
+  return loaded.length > 0 ? loaded : pool.filter(isBodyweightStrength);
 }
 
 /** One Movement per primary pattern in turn: squat, hinge, push, pull, … */
 function selectStrengthMovements(pool: Movement[], count: number): Movement[] {
-  const candidates = strengthPool(pool, count);
+  const candidates = strengthPool(pool);
+  if (candidates.length === 0) throw new Error("No strength movement is available");
   const byPattern = new Map<MovementPattern, Movement[]>();
   for (const movement of candidates) {
     const pattern = movement.movementPatterns[0];

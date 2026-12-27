@@ -194,6 +194,28 @@ export function hasOneRepMaxModel(movementId: string): boolean {
   return movementId in KEY_LIFT_RATIOS;
 }
 
+/** Only sets the proportion between two lifts, so any one athlete will do. */
+const REFERENCE_PROFILE: StrengthProfile = {
+  sex: Sex.Male,
+  experience: TrainingExperience.Some,
+  records: [],
+};
+
+/**
+ * The load on one lift that is as hard as `load` on another, unrounded.
+ * Undefined unless the key-lift table covers both.
+ */
+export function equivalentLoad(
+  load: number,
+  fromMovementId: string,
+  toMovementId: string,
+): number | undefined {
+  const now = new Date();
+  const from = estimateOneRepMax(fromMovementId, REFERENCE_PROFILE, now);
+  const to = estimateOneRepMax(toMovementId, REFERENCE_PROFILE, now);
+  return from && to ? (load * to.value) / from.value : undefined;
+}
+
 /** A percentage of a One Rep Max, rounded down to a loadable 5 lb step. */
 export function loadAtPercent(
   oneRepMax: number,

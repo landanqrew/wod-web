@@ -1,9 +1,12 @@
 import type { Movement } from "../models/movement";
-import type { Workout, MovementPrescription } from "../models/workout";
+import { WorkoutFormat, type Workout, type MovementPrescription } from "../models/workout";
+import type { MovementConstraint } from "../models/impediment";
 import { DifficultyTier } from "../models/movement";
 import { getMovement, getAllMovements } from "../movements/library";
 import type { EquipmentInventory } from "../models/equipment";
 import { checkMovement } from "./constraint-engine";
+import { equivalentLoad } from "../strength/one-rep-max";
+import { isBodyweightStrength, isLoadedStrength } from "../strength/strength-movements";
 
 /**
  * Ordered difficulty tiers from easiest to hardest.
@@ -67,6 +70,22 @@ export interface ScalingNote {
   tieredMovementName: string;
 }
 
+/** What an athlete's easier movements must still respect. */
+export interface TierLimits {
+  equipment: EquipmentInventory;
+  constraints?: MovementConstraint | null;
+  optedOut?: ReadonlySet<string>;
+}
+
+/** Strength swaps like for like: a loaded lift never becomes bodyweight or cardio. */
+function isStrengthSwap(original: Movement, candidate: Movement): boolean {
+  if (original.loadType !== "weighted") return isBodyweightStrength(candidate);
+  return (
+    isLoadedStrength(candidate) &&
+    equivalentLoad(1, original.id, candidate.id) !== undefined
+  );
+}
+
 /**
  * Find a substitute for a movement at a target difficulty tier.
  *
@@ -76,7 +95,8 @@ export interface ScalingNote {
 function findTieredMovement(
   movement: Movement,
   targetTier: DifficultyTier,
-  equipment: EquipmentInventory
+  limits: TierLimits,
+  canSwapTo: (candidate: Movement) => boolean,
 ): Movement {
   const targetIdx = tierIndex(targetTier);
   const movementIdx = tierIndex(movement.difficulty);
@@ -84,13 +104,19 @@ function findTieredMovement(
   // If the movement is already at or below the target tier, keep it
   if (movementIdx <= targetIdx) return movement;
 
+  const isAllowed = (candidate: Movement) =>
+    canSwapTo(candidate) &&
+    checkMovement(
+      candidate,
+      limits.constraints ?? null,
+      limits.equipment,
+      limits.optedOut,
+    ).allowed;
+
   // Check substitution chain for something at or below the target tier
   for (const subId of movement.substitutions) {
     const candidate = getMovement(subId);
-    if (!candidate) continue;
-
-    const check = checkMovement(candidate, null, equipment);
-    if (!check.allowed) continue;
+    if (!candidate || !isAllowed(candidate)) continue;
 
     if (tierIndex(candidate.difficulty) <= targetIdx) {
       return candidate;
@@ -108,8 +134,7 @@ function findTieredMovement(
     if (candidate.id === movement.id) continue;
     if (candidate.tags.includes("steady_cardio")) continue;
 
-    const check = checkMovement(candidate, null, equipment);
-    if (!check.allowed) continue;
+    if (!isAllowed(candidate)) continue;
 
     if (tierIndex(candidate.difficulty) > targetIdx) continue;
 
@@ -141,7 +166,9 @@ function findTieredMovement(
 function scalePrescription(
   prescription: MovementPrescription,
   targetTier: DifficultyTier,
-  equipment: EquipmentInventory
+  limits: TierLimits,
+  canSwapTo: (original: Movement, candidate: Movement) => boolean,
+  isStrength: boolean,
 ): { prescription: MovementPrescription; note: ScalingNote } {
   const original = prescription.movement ?? getMovement(prescription.movementId);
   if (!original) {
@@ -157,7 +184,9 @@ function scalePrescription(
     };
   }
 
-  const tiered = findTieredMovement(original, targetTier, equipment);
+  const tiered = findTieredMovement(original, targetTier, limits, (candidate) =>
+    canSwapTo(original, candidate),
+  );
   const changes: string[] = [];
 
   const scaled: MovementPrescription = {
@@ -174,7 +203,11 @@ function scalePrescription(
   // Scale load
   const loadScale = TIER_LOAD_SCALE[targetTier];
   if (prescription.load !== undefined) {
-    scaled.load = Math.round(prescription.load * loadScale);
+    // Strength swaps between lifts of very different capacity (deadlift to dumbbells).
+    const load =
+      (isStrength && equivalentLoad(prescription.load, original.id, tiered.id)) ||
+      prescription.load;
+    scaled.load = Math.round(load * loadScale);
     if (loadScale !== 1.0) {
       changes.push(`load: ${prescription.load}lbs → ${scaled.load}lbs`);
     }
@@ -216,13 +249,26 @@ function scalePrescription(
 export function scaleWorkoutToTier(
   workout: Workout,
   targetTier: DifficultyTier,
-  equipment: EquipmentInventory
+  limits: TierLimits,
 ): ScaledWorkout {
   const scalingNotes: ScalingNote[] = [];
   const scaledMovements: MovementPrescription[] = [];
 
+  const isStrength = workout.format === WorkoutFormat.Strength;
+  const usedIds = new Set(workout.movements.map(({ movementId }) => movementId));
+  const canSwapTo = (original: Movement, candidate: Movement) =>
+    !isStrength ||
+    (!usedIds.has(candidate.id) && isStrengthSwap(original, candidate));
+
   for (const p of workout.movements) {
-    const { prescription, note } = scalePrescription(p, targetTier, equipment);
+    const { prescription, note } = scalePrescription(
+      p,
+      targetTier,
+      limits,
+      canSwapTo,
+      isStrength,
+    );
+    usedIds.add(prescription.movementId);
     scaledMovements.push(prescription);
     scalingNotes.push(note);
   }
@@ -247,10 +293,10 @@ export function scaleWorkoutToTier(
  */
 export function generateAllScalingTiers(
   workout: Workout,
-  equipment: EquipmentInventory
+  limits: TierLimits,
 ): ScaledWorkout[] {
   return TIER_ORDER.map((tier) =>
-    scaleWorkoutToTier(workout, tier, equipment)
+    scaleWorkoutToTier(workout, tier, limits)
   );
 }
 

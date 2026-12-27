@@ -3,7 +3,8 @@ import { Equipment, EQUIPMENT_PRESETS } from "../models/equipment";
 import { Muscle } from "../models/body";
 import { WorkoutFormat, type RxPair } from "../models/workout";
 import type { Athlete } from "../models/athlete";
-import { getAllMovements } from "../movements";
+import { getAllMovements, getMovementOrThrow } from "../movements";
+import { isLoadedStrength } from "../strength/strength-movements";
 import {
   programWorkout,
   type ProgrammingContext,
@@ -216,6 +217,28 @@ describe("programWorkout: Strength", () => {
         ({ movement }) => movement?.movementPatterns[0],
       );
       expect(new Set(patterns).size).toBe(4);
+    }
+  });
+
+  it("comes back shorter instead of padding with bodyweight work", () => {
+    for (let run = 0; run < 30; run += 1) {
+      const { movements } = programWorkout(
+        { floor: { availableEquipment: EQUIPMENT_PRESETS.fullGym }, avoidedMuscles: new Set() },
+        {
+          format: WorkoutFormat.Strength,
+          movementCount: 3,
+          excludeMovements: getAllMovements()
+            .filter(({ id, loadType }) => loadType === "weighted" && id !== "hip_thrust")
+            .map(({ id }) => id),
+        },
+      );
+      expect(movements.map(({ movementId }) => movementId)).toEqual(["hip_thrust"]);
+    }
+  });
+
+  it("keeps thrusters, Olympic lifts and Turkish get-ups eligible", () => {
+    for (const id of ["thruster", "snatch", "clean_and_jerk", "turkish_get_up"]) {
+      expect(isLoadedStrength(getMovementOrThrow(id))).toBe(true);
     }
   });
 
