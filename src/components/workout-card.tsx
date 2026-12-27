@@ -1,8 +1,8 @@
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
 import { getMovement } from "@/lib/domain/movements/library";
-import { formatLabel, titleCase } from "@/lib/format";
-import { WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
+import { formatInterval, formatLabel, titleCase } from "@/lib/format";
+import { ScoreType, WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
 import { cn } from "@/lib/utils";
 
 /**
@@ -48,10 +48,12 @@ export function WorkoutCard({
         {workout.emomMinutes ? <Pill tone="neutral">{workout.emomMinutes} min</Pill> : null}
         {workout.workInterval ? (
           <Pill tone="neutral">
-            {workout.workInterval}s on / {workout.restInterval ?? 0}s off
+            {formatInterval(workout.workInterval)} on / {formatInterval(workout.restInterval ?? 0)} off
           </Pill>
         ) : null}
-        <Pill tone="neutral">Score: {titleCase(workout.scoreType)}</Pill>
+        <Pill tone="neutral">
+          Score: {workout.scoreType === ScoreType.None ? "Completion" : titleCase(workout.scoreType)}
+        </Pill>
       </div>
 
       {workout.description ? (
@@ -76,7 +78,7 @@ export function WorkoutCard({
                 : p.distance !== undefined
                   ? `${p.distance} m`
                   : p.duration !== undefined
-                    ? `${p.duration}s`
+                    ? formatInterval(p.duration)
                     : "—";
           return (
             <li key={`${p.movementId}_${i}`} className="flex items-baseline gap-3 px-5 py-2.5">

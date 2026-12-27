@@ -10,6 +10,7 @@ import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
 import { logAssignedWorkoutResultAction, logResultAction } from "@/lib/actions/training";
 import type { Workout } from "@/lib/domain/models/workout";
+import { fillsWorkInterval } from "@/lib/domain/intervals";
 import { DifficultyTier } from "@/lib/domain/models/movement";
 import { getMovement } from "@/lib/domain/movements/library";
 import {
@@ -181,7 +182,11 @@ export function LogResultPane({ open, onClose, workout, persistWorkout, scalingT
             rows={3}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="How did it feel? Anything you'd change?"
+            placeholder={
+              workout.movements.some((line) => fillsWorkInterval(workout, line))
+                ? "Pace, heart rate, how well did the rounds hold up?"
+                : "How did it feel? Anything you'd change?"
+            }
           />
         </FieldRow>
       </div>

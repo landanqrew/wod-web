@@ -100,17 +100,20 @@ export function ChipToggle({
   active,
   onClick,
   children,
+  disabled,
 }: {
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "cursor-pointer rounded-full border px-3 py-1 text-[13px] transition max-md:px-3.5 max-md:py-2",
+        "cursor-pointer rounded-full border px-3 py-1 text-[13px] transition disabled:cursor-not-allowed disabled:opacity-50 max-md:px-3.5 max-md:py-2",
         active
           ? "border-primary/50 bg-primary/12 text-primary"
           : "border-border-hi text-muted-fg hover:bg-muted hover:text-ink"

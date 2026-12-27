@@ -7,7 +7,6 @@ import { getMovement } from "@/lib/domain/movements/library";
 import {
   duplicateLine,
   MAX_MOVEMENT_LINES,
-  measuresFor,
   type Measure,
   type MovementLine,
 } from "@/lib/domain/tracking/movement-lines";
@@ -43,7 +42,7 @@ export function MovementLinesEditor({
       {lines.map((line, index) => {
         const movement = getMovement(line.movementId);
         const name = movement?.name ?? line.movementId;
-        const measures = measuresFor(movement);
+        const { measures } = line;
         const isFirst = lines.findIndex((l) => l.movementId === line.movementId) === index;
         return (
           <li key={line.key} className="flex flex-col gap-2 rounded-xl border border-border p-3">

@@ -1,7 +1,17 @@
+import { getMovement } from "../movements/library";
 import type { MovementResult, WorkoutResult } from "../models/workout-result";
 
-/** Pounds moved by one logged line. Loaded work with no reps counts once per set. */
-export function movementResultVolume({ load, reps, sets }: MovementResult): number {
+/**
+ * Pounds moved by one logged line. Loaded work with no reps counts once per set,
+ * except a lift done for time: its reps are unknown, not one.
+ */
+export function movementResultVolume(result: MovementResult): number {
+  const { movementId, load, reps, sets, duration } = result;
+  const isTimedLift =
+    duration !== undefined &&
+    reps === undefined &&
+    getMovement(movementId)?.loadType === "weighted";
+  if (isTimedLift) return 0;
   return (load ?? 0) * (reps ?? 1) * (sets ?? 1);
 }
 

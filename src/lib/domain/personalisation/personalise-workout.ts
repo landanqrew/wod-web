@@ -4,6 +4,7 @@ import { getMovement } from "../movements/library";
 import { mergeConstraints } from "../scaling/constraint-engine";
 import { findSubstitution } from "../scaling/substitution";
 import { createMovementPrescription } from "../prescription";
+import { keepTimedEffort } from "../intervals";
 import type { Movement } from "../models/movement";
 import {
   estimateOneRepMax,
@@ -143,10 +144,14 @@ export function personaliseWorkout(
 
     const personalised: MovementPrescription = substituted
       ? {
-          ...createMovementPrescription(
-            result.replacement,
-            workout.format,
-            context.sex,
+          ...keepTimedEffort(
+            workout,
+            prescription,
+            createMovementPrescription(
+              result.replacement,
+              workout.format,
+              context.sex,
+            ),
           ),
           ...(prescription.notes !== undefined
             ? { notes: prescription.notes }
