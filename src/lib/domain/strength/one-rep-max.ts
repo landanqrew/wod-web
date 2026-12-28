@@ -194,6 +194,18 @@ export function hasOneRepMaxModel(movementId: string): boolean {
   return movementId in KEY_LIFT_RATIOS;
 }
 
+/**
+ * The lift itself, plus every lift estimated from it when it is a key lift. Empty for
+ * lifts outside the key-lift table.
+ */
+export function liftsEstimatedFrom(movementId: string): string[] {
+  if (!hasOneRepMaxModel(movementId)) return [];
+  const dependents = Object.keys(KEY_LIFT_RATIOS).filter(
+    (id) => id !== movementId && KEY_LIFT_RATIOS[id].keyLift === movementId,
+  );
+  return [movementId, ...dependents];
+}
+
 /** Only sets the proportion between two lifts, so any one athlete will do. */
 const REFERENCE_PROFILE: StrengthProfile = {
   sex: Sex.Male,

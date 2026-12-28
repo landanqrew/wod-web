@@ -8,7 +8,8 @@ import { getMovement } from "../movements/library";
 
 export const MAX_MOVEMENT_LINES = 20;
 
-export type Measure = "reps" | "calories" | "distance" | "duration";
+const MEASURES = ["reps", "calories", "distance", "duration"] as const;
+export type Measure = (typeof MEASURES)[number];
 
 /** One editable row of a log form. Quantities stay as typed until saved. */
 export interface MovementLine {
@@ -98,6 +99,24 @@ export function linesFromWorkout(workout: Workout): MovementLine[] {
     const isPerRound =
       workout.format === WorkoutFormat.Strength || fillsWorkInterval(workout, line);
     return createMovementLine(movementId, prescription, isPerRound ? workout.rounds : undefined);
+  });
+}
+
+/**
+ * Reopen what was logged. Sets that only followed the rounds go back to blank, so
+ * they keep following them when the score is corrected.
+ */
+export function linesFromResults(results: MovementResult[], setsWhenBlank?: number): MovementLine[] {
+  return results.map(({ movementId, sets, rx: _rx, ...quantity }) => {
+    const line = createMovementLine(movementId, quantity, sets === setsWhenBlank ? undefined : sets);
+    const measure = MEASURES.find((option) => quantity[option] !== undefined);
+    if (!measure) return line;
+    return {
+      ...line,
+      measure,
+      measures: line.measures.includes(measure) ? line.measures : [...line.measures, measure],
+      amount: formatAmount(measure, quantity[measure]) || "0",
+    };
   });
 }
 

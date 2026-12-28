@@ -17,7 +17,7 @@ import type {
   SessionBlock,
   Workout,
 } from "@/lib/domain/models/workout";
-import type { MovementResult } from "@/lib/domain/models/workout-result";
+import type { MovementLoadFeedback, MovementResult } from "@/lib/domain/models/workout-result";
 import type { MovementConstraint } from "@/lib/domain/models/impediment";
 import type { WeeklyClassTime } from "@/lib/domain/scheduling/expand-class-schedule";
 import type {
@@ -374,6 +374,10 @@ export const workoutResults = pgTable(
     rx: boolean("rx").notNull().default(false),
     scalingTier: text("scaling_tier"),
     movementResults: jsonb("movement_results").$type<MovementResult[]>().notNull().default([]),
+    /** Kept so estimates can be worked out again; null when it was never asked. */
+    loadFeedback: jsonb("load_feedback").$type<MovementLoadFeedback[]>(),
+    /** Null on results from before this was recorded: they may be either kind. */
+    isPastWorkout: boolean("is_past_workout"),
     notes: text("notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -424,8 +428,9 @@ export const trainingSessions = pgTable(
 );
 
 /**
- * One Rep Max history per Athlete per Movement (ADR-0010, ADR-0012). Append-only:
- * the current value is the latest record that is less than a year old.
+ * One Rep Max history per Athlete per Movement (ADR-0010, ADR-0012). The current value
+ * is the latest record that is less than a year old. Records with a workout result are
+ * rebuilt when it changes; the rest are never rewritten.
  */
 export const oneRepMaxes = pgTable(
   "one_rep_maxes",

@@ -1,0 +1,123 @@
+import type { PersonalRecord, WorkoutResult } from "../models/workout-result";
+import {
+  applyLoadFeedback,
+  epleyOneRepMax,
+  estimateOneRepMax,
+  recordsFromResult,
+  type LoadFeedback,
+  type OneRepMaxRecord,
+  type StrengthProfile,
+} from "../strength/one-rep-max";
+import { heaviestPerMovement } from "./movement-results";
+import { PRTracker } from "./pr-tracker";
+
+/** A One Rep Max record that came from a logged result, so it changes with it. */
+export type DerivedOneRepMax = OneRepMaxRecord & { workoutResultId: string };
+
+/**
+ * Work out which results were PRs when they were performed.
+ *
+ * `results` must be oldest first. `fixed` records have no result behind them, so
+ * they stay as they are and only set the bar for what comes after.
+ */
+export function rebuildPersonalRecords(
+  results: readonly WorkoutResult[],
+  fixed: readonly PersonalRecord[],
+  isWanted: (record: PersonalRecord) => boolean,
+): PersonalRecord[] {
+  const standing: PersonalRecord[] = [];
+  const tracker = new PRTracker(standing);
+  const waiting = [...fixed].sort((a, b) => timeOf(a.achievedAt) - timeOf(b.achievedAt));
+
+  return results.flatMap((result) => {
+    while (waiting[0] && timeOf(waiting[0].achievedAt) <= timeOf(result.performedAt)) {
+      standing.push(waiting.shift()!);
+    }
+    const earned = tracker.detectPRs(result).filter(isWanted);
+    standing.push(...earned);
+    return earned;
+  });
+}
+
+/**
+ * Replay what results taught us about loads, for the given Movements only: Epley
+ * estimates from the sets, then the athlete's "too light / too heavy" on top.
+ *
+ * `results` must be oldest first. `fixed` records are kept by the caller and take
+ * their place in the timeline by date.
+ */
+export function rebuildOneRepMaxes({
+  results,
+  fixed,
+  athlete,
+  movementIds,
+  alreadyEstimated,
+}: {
+  results: readonly WorkoutResult[];
+  fixed: readonly OneRepMaxRecord[];
+  athlete: Omit<StrengthProfile, "records">;
+  movementIds: ReadonlySet<string>;
+  /**
+   * True when this result's set already beat the athlete's strength standards. Those
+   * move with bodyweight and experience, so today's must not judge it again.
+   */
+  alreadyEstimated: (resultId: string, movementId: string) => boolean;
+}): DerivedOneRepMax[] {
+  const standing: OneRepMaxRecord[] = [];
+  const derived: DerivedOneRepMax[] = [];
+  const latest = new Map<string, number>();
+  const waiting = [...fixed].sort((a, b) => timeOf(a.recordedAt) - timeOf(b.recordedAt));
+
+  function stand(record: OneRepMaxRecord) {
+    standing.push(record);
+    latest.set(record.movementId, timeOf(record.recordedAt));
+  }
+
+  /** The newest record wins, so one that follows another must be strictly later. */
+  function derive(result: WorkoutResult, record: Omit<OneRepMaxRecord, "recordedAt">) {
+    const previous = latest.get(record.movementId) ?? -Infinity;
+    const recordedAt = new Date(Math.max(timeOf(result.performedAt), previous + 1)).toISOString();
+    stand({ ...record, recordedAt });
+    derived.push({ ...record, recordedAt, workoutResultId: result.id });
+  }
+
+  for (const result of results) {
+    const performedAt = new Date(result.performedAt);
+    while (waiting[0] && timeOf(waiting[0].recordedAt) <= performedAt.getTime()) {
+      stand(waiting.shift()!);
+    }
+
+    const heaviest = heaviestPerMovement(result).filter(({ movementId }) => movementIds.has(movementId));
+    for (const { movementId } of heaviest) {
+      const profile: StrengthProfile = alreadyEstimated(result.id, movementId)
+        ? { sex: athlete.sex, records: standing }
+        : { ...athlete, records: standing };
+      const sets = {
+        performedAt: result.performedAt,
+        movementResults: result.movementResults.filter((line) => line.movementId === movementId),
+      };
+      for (const { value, source } of recordsFromResult(sets, profile, performedAt)) {
+        derive(result, { movementId, value, source });
+      }
+    }
+
+    for (const { movementId, load, reps } of heaviest) {
+      const feedback = feedbackFor(result, movementId);
+      if (!feedback) continue;
+      const current =
+        estimateOneRepMax(movementId, { ...athlete, records: standing }, performedAt)?.value ??
+        epleyOneRepMax(load ?? 0, reps && reps <= 10 ? reps : 5);
+      const value = current === undefined ? undefined : applyLoadFeedback(current, feedback);
+      if (value !== undefined) derive(result, { movementId, value, source: "feedback" });
+    }
+  }
+  return derived;
+}
+
+function feedbackFor(result: WorkoutResult, movementId: string): LoadFeedback | undefined {
+  return result.loadFeedback?.find((entry) => entry.movementId === movementId)?.feedback;
+}
+
+function timeOf(iso: string): number {
+  return new Date(iso).getTime();
+}

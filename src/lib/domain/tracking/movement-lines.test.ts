@@ -6,6 +6,7 @@ import {
   createPickedLine,
   duplicateLine,
   impliedSets,
+  linesFromResults,
   linesFromWorkout,
   linesToResults,
   retimeLines,
@@ -88,6 +89,31 @@ describe("movement lines", () => {
     const blank = createMovementLine("push_up", { reps: 10 });
     const results = linesToResults([blank, { ...blank, sets: "2" }], true, 5);
     expect(results.map(({ sets }) => sets)).toEqual([5, 2]);
+  });
+
+  it("reopens a logged result and saves it back unchanged", () => {
+    const logged = [
+      { movementId: "back_squat", sets: 3, reps: 5, load: 185.5, rx: true },
+      { movementId: "back_squat", sets: 1, reps: 0, load: 225, rx: true },
+      { movementId: "row", sets: 4, distance: 500, rx: true },
+      { movementId: "push_up", duration: 45, rx: true },
+      { movementId: "run", reps: 3, rx: true },
+      { movementId: "burpee", rx: true },
+    ];
+    // JSON drops the undefined keys, as saving does.
+    const saved = JSON.parse(JSON.stringify(linesToResults(linesFromResults(logged), true)));
+    expect(saved).toEqual(logged);
+  });
+
+  it("lets reopened sets follow a corrected number of rounds, except typed ones", () => {
+    const lines = linesFromResults(
+      [
+        { movementId: "push_up", sets: 7, reps: 10, rx: true },
+        { movementId: "pull_up", sets: 3, reps: 5, rx: true },
+      ],
+      7,
+    );
+    expect(linesToResults(lines, true, 8).map(({ sets }) => sets)).toEqual([8, 3]);
   });
 
   it.each([

@@ -1,3 +1,4 @@
+import type { LoadFeedback } from "../strength/one-rep-max";
 import { ScoreType, type HeartRateZone } from "./workout";
 
 /**
@@ -43,8 +44,17 @@ export interface WorkoutResult {
   scalingTier?: string;
   /** Per-movement results for detailed tracking */
   movementResults: MovementResult[];
+  /** "Too light / just right / too heavy"; undefined when it was never asked. */
+  loadFeedback?: MovementLoadFeedback[];
+  /** Logged through "Log past workout"; undefined on results from before this was kept. */
+  isPastWorkout?: boolean;
   /** Free-form notes */
   notes?: string;
+}
+
+export interface MovementLoadFeedback {
+  movementId: string;
+  feedback: LoadFeedback;
 }
 
 /**

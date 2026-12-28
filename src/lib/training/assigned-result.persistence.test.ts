@@ -18,7 +18,7 @@ import { VolumeTracker } from "../domain/tracking/volume-tracker";
 import { newId } from "../ids";
 import { createGymForOwner, grantGymMembership, revokeGymMembership } from "./gym";
 import { createClassForOwner } from "./gym-class";
-import { logAssignedWorkoutResultForAthlete } from "./log";
+import { logAssignedWorkoutResultForAthlete, updateResultForAthlete } from "./log";
 import { overrideAssignedWorkoutForAthlete } from "./assigned-workout-override";
 import {
   programGymDay,
@@ -256,5 +256,16 @@ describe("Assigned Workout result ledger", () => {
     await expect(getResults(memberAthleteId)).resolves.toMatchObject([
       { id: logged.result.id, classSessionId: sessions[0].id },
     ]);
+
+    // The Reservation, and the Assigned Workout with it, is gone; the result is still editable.
+    const edit = (patch: object) =>
+      updateResultForAthlete(memberAthleteId, logged.result.id, { ...logged.result, ...patch }, testNow);
+    await expect(edit({ performedAt: "2027-06-07T10:00:00.000Z" })).rejects.toThrow("before the Session starts");
+    await expect(
+      edit({ movementResults: [{ movementId: "deadlift", reps: 5, load: 225, rx: true }] }),
+    ).rejects.toThrow("outside its Workout");
+    await expect(edit({ peakLoad: 165 })).resolves.toMatchObject({
+      result: { classSessionId: sessions[0].id, peakLoad: 165, scoreType: ScoreType.Load },
+    });
   });
 });

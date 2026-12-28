@@ -10,6 +10,7 @@ import {
   logAssignedWorkoutResultForAthlete,
   logPastWorkoutForAthlete,
   logResultForAthlete,
+  updateResultForAthlete,
   upsertWorkout,
 } from "@/lib/training/log";
 import { newId } from "@/lib/ids";
@@ -134,6 +135,16 @@ export async function logAssignedWorkoutResultAction(
   const logged = await logAssignedWorkoutResultForAthlete(classSessionId, athlete.id, raw);
   revalidatePath("/", "layout");
   return logged;
+}
+
+export async function updateResultAction(
+  resultId: string,
+  raw: unknown
+): Promise<{ result: WorkoutResult; prs: PersonalRecord[] }> {
+  const athlete = await requireAthlete();
+  const updated = await updateResultForAthlete(athlete.id, resultId, raw);
+  revalidatePath("/", "layout");
+  return updated;
 }
 
 export async function deleteResultAction(resultId: string) {

@@ -83,6 +83,26 @@ export function createCardioEntry(movementId: string, seconds?: number): CardioE
   };
 }
 
+/** Reopen a logged cardio workout, in the movement's usual distance unit. */
+export function cardioEntryFromResult(movementId: string, score: CardioScore): CardioEntry {
+  const entry = createCardioEntry(movementId, score.timeSeconds);
+  return {
+    ...entry,
+    distance: score.totalDistance ? distanceText(score.totalDistance, entry.distanceUnit) : "",
+    heartRate: score.averageHeartRate ? String(score.averageHeartRate) : "",
+  };
+}
+
+/** The shortest text that reads back as the same number of meters. */
+function distanceText(meters: number, unit: DistanceUnit): string {
+  const value = meters / METERS_PER_UNIT[unit];
+  for (let digits = 0; digits < 6; digits++) {
+    const text = String(Number(value.toFixed(digits)));
+    if (readCardioDistance(text, unit) === meters) return text;
+  }
+  return String(value);
+}
+
 /**
  * Follow a change of movement. The unit moves to the new movement's usual one only
  * while nothing depends on it: no distance typed, and no unit picked by hand.

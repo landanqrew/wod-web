@@ -1,5 +1,11 @@
 import { getMovementOrThrow } from "@/lib/domain/movements";
-import { ScoreType, WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
+import {
+  ScoreType,
+  WorkoutFormat,
+  type MovementPrescription,
+  type Workout,
+} from "@/lib/domain/models/workout";
+import type { MovementResult } from "@/lib/domain/models/workout-result";
 import { formatWorkoutName } from "@/lib/domain/programming/program-workout";
 import { IntervalPreset } from "@/lib/domain/intervals";
 import type { LogResultInput, PastWorkoutInput } from "@/lib/validation";
@@ -45,6 +51,22 @@ export function pastWorkoutScoreType(
     : PAST_WORKOUT_FORMATS[format].scoreType;
 }
 
+/** Past strength work is scored from its heaviest set; 0 when nothing was loaded. */
+export function pastWorkoutPeakLoad(movementResults: readonly { load?: number }[]): number {
+  return Math.round(Math.max(0, ...movementResults.map(({ load }) => load ?? 0)));
+}
+
+/** A past workout was never prescribed, so its movements are simply what was logged. */
+export function pastWorkoutMovements(
+  format: WorkoutFormat,
+  movementResults: readonly MovementResult[],
+): MovementPrescription[] {
+  return movementResults.map(({ rx: _rx, sets, ...quantity }) => ({
+    ...quantity,
+    notes: format === WorkoutFormat.Strength && sets ? `${sets} sets` : undefined,
+  }));
+}
+
 /** Turn what the athlete typed in into a one-off Workout and the result logged against it. */
 export function buildPastWorkoutLog(input: PastWorkoutInput, workoutId: string): LogResultInput {
   const { timeCap, rounds, emomMinutes, workInterval, restInterval, intervalPreset, ...result } =
@@ -54,7 +76,7 @@ export function buildPastWorkoutLog(input: PastWorkoutInput, workoutId: string):
   const { fields } = PAST_WORKOUT_FORMATS[format];
   const formatScoreType = pastWorkoutScoreType(format, intervalPreset);
 
-  const peakLoad = Math.max(0, ...input.movementResults.map(({ load }) => load ?? 0));
+  const peakLoad = pastWorkoutPeakLoad(input.movementResults);
   const unloadedStrength = formatScoreType === ScoreType.Load && peakLoad === 0;
   const scoreType = unloadedStrength ? ScoreType.None : formatScoreType;
 
@@ -68,10 +90,7 @@ export function buildPastWorkoutLog(input: PastWorkoutInput, workoutId: string):
       movements,
     ),
     format,
-    movements: input.movementResults.map(({ rx: _rx, sets, ...quantity }) => ({
-      ...quantity,
-      notes: format === WorkoutFormat.Strength && sets ? `${sets} sets` : undefined,
-    })),
+    movements: pastWorkoutMovements(format, input.movementResults as MovementResult[]),
     ...Object.fromEntries(fields.map((field) => [field, answers[field]])),
     scoreType,
     isBenchmark: false,
@@ -82,6 +101,6 @@ export function buildPastWorkoutLog(input: PastWorkoutInput, workoutId: string):
     workout,
     workoutId,
     scoreType,
-    peakLoad: scoreType === ScoreType.Load ? Math.round(peakLoad) : undefined,
+    peakLoad: scoreType === ScoreType.Load ? peakLoad : undefined,
   };
 }
