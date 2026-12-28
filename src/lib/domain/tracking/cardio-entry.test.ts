@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cardioEntryFromResult,
   cardioMovementResult,
   changeCardioMovement,
   createCardioEntry,
@@ -69,5 +70,18 @@ describe("reading a cardio log", () => {
 
   it("starts from the prescribed time", () => {
     expect(createCardioEntry("row", 1800)).toMatchObject({ time: "30:00", distanceUnit: "m" });
+  });
+});
+
+describe("reopening a logged cardio workout", () => {
+  it.each([
+    ["run", 8047, "5"],
+    ["run", 5000, "3.107"],
+    ["row", 5000, "5000"],
+  ])("shows a %s of %i m as %s and saves it back unchanged", (movementId, totalDistance, distance) => {
+    const score = { timeSeconds: 2712, totalDistance, averageHeartRate: 128 };
+    const entry = cardioEntryFromResult(movementId, score);
+    expect(entry).toMatchObject({ time: "45:12", distance, heartRate: "128" });
+    expect(readCardioEntry(entry)).toEqual(score);
   });
 });

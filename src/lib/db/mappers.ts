@@ -154,6 +154,8 @@ export function rowToResult(row: ResultRow): WorkoutResult {
     rx: row.rx,
     scalingTier: opt(row.scalingTier),
     movementResults: row.movementResults,
+    loadFeedback: opt(row.loadFeedback),
+    isPastWorkout: opt(row.isPastWorkout),
     notes: opt(row.notes),
   };
 }
@@ -181,6 +183,8 @@ export function resultToRow(result: WorkoutResult): typeof workoutResults.$infer
     rx: result.rx,
     scalingTier: result.scalingTier ?? null,
     movementResults: result.movementResults,
+    loadFeedback: result.loadFeedback ?? null,
+    isPastWorkout: result.isPastWorkout ?? null,
     notes: result.notes ?? null,
   };
 }

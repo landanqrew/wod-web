@@ -2,14 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { requireAthlete } from "@/lib/data/athlete";
-import { getClassSessionResultContext, getPRs, getResult, getWorkout } from "@/lib/data/training";
+import { getClassSessionResultContext, getPRs, getResult, getWorkout, hydrateWorkout } from "@/lib/data/training";
 import { Card, PageHeader } from "@/components/ui/card";
 import { Pill } from "@/components/ui/pill";
 import { WorkoutCard } from "@/components/workout-card";
 import { DeleteResultButton } from "./delete-result-button";
+import { EditResultButton } from "./edit-result-button";
 import { ScoreType } from "@/lib/domain/models/workout";
 import type { WorkoutResult } from "@/lib/domain/models/workout-result";
 import { formatDistance, formatPace } from "@/lib/domain/cardio/pace";
+import { pastWorkoutMovements } from "@/lib/training/past-workout";
 import { getMovement } from "@/lib/domain/movements/library";
 import { EM_DASH, formatDate, formatMovementAmount, formatPRValue, formatScore, TIER_LABELS } from "@/lib/format";
 
@@ -24,6 +26,11 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
     getPRs(athlete.id),
     result.classSessionId ? getClassSessionResultContext(result.classSessionId) : null,
   ]);
+  // The stored Workout keeps the lines as first typed; show them as since corrected.
+  const performed =
+    workout && result.isPastWorkout
+      ? hydrateWorkout({ ...workout, movements: pastWorkoutMovements(workout.format, result.movementResults) })
+      : workout;
   const isCardio = result.scoreType === ScoreType.Cardio;
   const earned = prs.filter((p) => p.workoutResultId === result.id);
 
@@ -36,12 +43,17 @@ export default async function ResultDetailPage({ params }: { params: Promise<{ i
       <PageHeader
         title={workout?.name ?? "Result"}
         subtitle={formatDate(result.performedAt)}
-        action={<DeleteResultButton resultId={result.id} />}
+        action={
+          <span className="flex flex-wrap items-center gap-2">
+            {workout ? <EditResultButton workout={workout} result={result} /> : null}
+            <DeleteResultButton resultId={result.id} />
+          </span>
+        }
       />
 
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[1fr_360px] lg:items-start">
-        {workout ? (
-          <WorkoutCard workout={workout} />
+        {performed ? (
+          <WorkoutCard workout={performed} />
         ) : (
           <Card className="p-5 text-sm text-subtle">This workout is no longer available.</Card>
         )}

@@ -239,9 +239,6 @@ export const loadFeedbackSchema = z
     z.object({
       movementId: z.string().min(1),
       feedback: z.enum(["too_light", "just_right", "too_heavy"]),
-      /** The load used, for a first estimate when nothing else is known. */
-      load: z.number().positive().max(2000).optional(),
-      reps: z.number().int().positive().max(10).optional(),
     }),
   )
   .max(20);
@@ -308,6 +305,11 @@ export const pastWorkoutSchema = logResultSchema
     intervalPreset: enumOf(IntervalPreset).optional(),
     movementResults: z.array(movementResultSchema).min(1).max(20),
   });
+
+/** Everything about a logged result that can be corrected; its Workout stays as it was. */
+export const editResultSchema = logResultSchema
+  .omit({ workout: true, workoutId: true, scoreType: true })
+  .extend({ performedAt: z.iso.datetime() });
 
 /** Class lineage is resolved server-side from the athlete's Reservation. */
 export const assignedWorkoutResultSchema = logResultSchema.omit({

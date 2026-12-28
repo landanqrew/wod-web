@@ -10,7 +10,7 @@ import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@
 import { CardioEntryFields } from "@/components/cardio-fields";
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
 import { logAssignedWorkoutResultAction, logResultAction } from "@/lib/actions/training";
-import { WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
+import { ScoreType, WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
 import { fillsWorkInterval } from "@/lib/domain/intervals";
 import { DifficultyTier } from "@/lib/domain/models/movement";
 import { getMovement } from "@/lib/domain/movements/library";
@@ -25,7 +25,6 @@ import {
   createCardioEntry,
   readCardioEntry,
 } from "@/lib/domain/tracking/cardio-entry";
-import { heaviestPerMovement } from "@/lib/domain/tracking/movement-results";
 import { cn } from "@/lib/utils";
 import type { LoadFeedback } from "@/lib/domain/strength/one-rep-max";
 
@@ -60,7 +59,7 @@ type Props = {
   classSessionId?: string;
 };
 
-type LogForm = {
+export type LogForm = {
   rx: boolean;
   tier: DifficultyTier;
   rpe: number | undefined;
@@ -69,6 +68,8 @@ type LogForm = {
   lines: ReturnType<typeof linesFromWorkout>;
   cardioEntry: ReturnType<typeof createCardioEntry>;
   feedback: Record<string, LoadFeedback>;
+  /** True when blank sets must stay blank instead of standing for every round. */
+  keepBlankSets?: boolean;
 };
 
 type FormEntry = { id: string; workout: Workout; form: LogForm };
@@ -246,15 +247,21 @@ export function LogResultPane({
 }
 
 function loggedSets(workout: Workout, form: LogForm) {
+  if (form.keepBlankSets) return undefined;
   return impliedSets(workout.format, {
     rounds: workout.rounds,
     roundsCompleted: scoreFields(workout.scoreType, form.score).roundsCompleted,
   });
 }
 
-function resultInput(workout: Workout, form: LogForm) {
+/** Throws a LineError with a message fit for the athlete when a field can't be read. */
+export function resultInput(workout: Workout, form: LogForm) {
   const { rx, tier, rpe, notes, feedback } = form;
   const isCardio = workout.format === WorkoutFormat.Cardio;
+  const score = scoreFields(workout.scoreType, form.score);
+  if (workout.scoreType === ScoreType.Time && form.score.time?.trim() && score.timeSeconds === undefined) {
+    throw new LineError("Enter your time as mm:ss");
+  }
   const cardioScore = isCardio ? readCardioEntry(form.cardioEntry) : undefined;
   const movementResults = cardioScore
     ? [
@@ -267,38 +274,33 @@ function resultInput(workout: Workout, form: LogForm) {
     : linesToResults(form.lines, rx, loggedSets(workout, form));
   return {
     scoreType: workout.scoreType,
-    ...scoreFields(workout.scoreType, form.score),
+    ...score,
     ...cardioScore,
     rpe,
     rx: isCardio || rx,
     scalingTier: isCardio || rx ? undefined : tier,
     movementResults,
-    loadFeedback: Object.entries(feedback).flatMap(([movementId, value]) => {
-      const heaviest = heaviestPerMovement({ movementResults }).find(
-        (line) => line.movementId === movementId,
-      );
-      if (!heaviest) return [];
-      return {
-        movementId,
-        feedback: value,
-        load: heaviest.load || undefined,
-        reps: heaviest.reps && heaviest.reps <= 10 ? heaviest.reps : undefined,
-      };
-    }),
+    loadFeedback: Object.entries(feedback)
+      .filter(([movementId]) => movementResults.some((line) => line.movementId === movementId))
+      .map(([movementId, value]) => ({ movementId, feedback: value })),
     notes: notes || undefined,
   };
 }
 
-function SegmentLogFields({
+export function SegmentLogFields({
   workout,
   form,
   onChange,
   autoFocus,
+  asksForScore = true,
+  asksForFeedback = true,
 }: {
   workout: Workout;
   form: LogForm;
   onChange: (patch: Partial<LogForm>) => void;
   autoFocus: boolean;
+  asksForScore?: boolean;
+  asksForFeedback?: boolean;
 }) {
   const isCardio = workout.format === WorkoutFormat.Cardio;
 
@@ -317,7 +319,7 @@ function SegmentLogFields({
           entry={form.cardioEntry}
           onChange={(cardioEntry) => onChange({ cardioEntry })}
         />
-      ) : (
+      ) : !asksForScore ? null : (
         <ScoreInputs
           scoreType={workout.scoreType}
           score={form.score}
@@ -345,7 +347,7 @@ function SegmentLogFields({
             impliedSets={loggedSets(workout, form)}
             renderExtra={(movementId) => {
               const movement = getMovement(movementId);
-              if (movement?.loadType !== "weighted") return null;
+              if (!asksForFeedback || movement?.loadType !== "weighted") return null;
               return (
                 <div className="flex gap-1" role="group" aria-label={`How did the ${movement.name} load feel?`}>
                   {FEEDBACK_OPTIONS.map((option) => (

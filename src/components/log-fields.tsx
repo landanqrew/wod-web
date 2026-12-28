@@ -8,13 +8,13 @@ import { DifficultyTier } from "@/lib/domain/models/movement";
 import { ScoreType } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
 import { getMovement } from "@/lib/domain/movements/library";
-import { formatPRValue, parseClock, TIER_LABELS } from "@/lib/format";
+import { formatPRValue, formatSeconds, parseClock, TIER_LABELS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Celebrate new PRs, or just confirm the save. */
-export function announceResult(prs: PersonalRecord[], workoutName: string) {
+export function announceResult(prs: PersonalRecord[], workoutName: string, saved = "Result logged") {
   if (prs.length === 0) {
-    toast.success("Result logged");
+    toast.success(saved);
     return;
   }
   for (const pr of prs) {
@@ -247,4 +247,18 @@ export function scoreFields(scoreType: ScoreType, score: Record<string, string>)
     default:
       return {};
   }
+}
+
+/** The reverse of `scoreFields`: a logged score as it would have been typed. */
+export function scoreEntry(result: ScoreValues): Record<string, string> {
+  const text = (value: number | undefined) => (value === undefined ? "" : String(value));
+  return {
+    time: result.timeSeconds === undefined ? "" : formatSeconds(result.timeSeconds),
+    rounds: text(result.roundsCompleted),
+    reps: text(result.partialReps),
+    load: text(result.peakLoad),
+    totalReps: text(result.totalReps),
+    calories: text(result.totalCalories),
+    distance: text(result.totalDistance),
+  };
 }
