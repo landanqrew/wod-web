@@ -202,8 +202,8 @@ export function SegmentCard({
         headerRight={
           <div className="flex shrink-0 gap-1.5">
             {segment.logged ? <Pill tone="ok">Logged</Pill> : null}
-            {segment.saved && !active.isBenchmark ? <Pill tone="ok">Saved</Pill> : null}
-            {active.isBenchmark ? <Pill tone="rx">Benchmark</Pill> : null}
+            {segment.saved && !base.isBenchmark ? <Pill tone="ok">Saved</Pill> : null}
+            {base.isBenchmark ? <Pill tone="rx">Benchmark</Pill> : null}
           </div>
         }
         note={

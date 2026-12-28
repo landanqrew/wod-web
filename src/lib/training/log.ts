@@ -19,9 +19,13 @@ import { learnLoadsFromResult } from "./strength";
 import type { Workout } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
 
-/** Persist a workout so results can reference it. Safe to call repeatedly. */
+/**
+ * Persist a workout so results can reference it. Safe to call repeatedly.
+ * Benchmarks are shared by everyone, so an athlete's workout is never stored as one.
+ */
 export async function upsertWorkout(workout: Workout, athleteId: string | null): Promise<string> {
-  await db.insert(workouts).values(workoutToRow(workout, athleteId)).onConflictDoNothing({ target: workouts.id });
+  const stored = { ...workout, isBenchmark: workout.isBenchmark && athleteId === null };
+  await db.insert(workouts).values(workoutToRow(stored, athleteId)).onConflictDoNothing({ target: workouts.id });
   return workout.id;
 }
 

@@ -42,7 +42,11 @@ export async function scaleWorkoutAction(raw: unknown): Promise<ScaledWorkout[]>
     optedOut: athlete.optedOutMovements,
   }).map((tier) => ({
     ...tier,
-    workout: hydrateWorkout(tier.workout),
+    workout: hydrateWorkout({
+      ...tier.workout,
+      // Benchmark ids are the same for everyone; this athlete's version needs its own.
+      id: workout.isBenchmark ? newId("wod") : tier.workout.id,
+    }),
   }));
 }
 

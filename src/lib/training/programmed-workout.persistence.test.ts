@@ -153,7 +153,7 @@ describe("Programmed Workouts", () => {
 
     await upsertWorkout(
       { ...manualWorkout, id: sourceWorkoutId, isBenchmark: true },
-      ownerAthleteId,
+      null,
     );
     const programmed = await programGymDay(
       gymId,

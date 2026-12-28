@@ -278,6 +278,7 @@ export function scaleWorkoutToTier(
     id: `${workout.id}_${targetTier}`,
     name: `${workout.name} (${tierLabel(targetTier)})`,
     movements: scaledMovements,
+    isBenchmark: false,
   };
 
   return {
