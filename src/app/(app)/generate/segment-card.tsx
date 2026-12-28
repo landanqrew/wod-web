@@ -214,6 +214,7 @@ export function SegmentCard({
                   <button
                     key={t}
                     onClick={() => onTierChange(t)}
+                    disabled={pending}
                     className={cn(
                       "cursor-pointer rounded-full px-3 py-1 text-[12px] transition max-md:py-2 max-md:text-[13px]",
                       tier === t
@@ -240,10 +241,10 @@ export function SegmentCard({
             </div>
           ) : null
         }
-        renderMovement={editing ? renderEditor : undefined}
+        renderMovement={editing && !pending ? renderEditor : undefined}
         footer={
           <>
-            <Button size="sm" onClick={() => setEditing((value) => !value)}>
+            <Button size="sm" onClick={() => setEditing((value) => !value)} disabled={pending}>
               {editing ? <Check size={14} /> : <Pencil size={14} />}
               {editing ? "Done editing" : isCardio ? "Edit" : "Edit movements"}
             </Button>

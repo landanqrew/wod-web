@@ -13,6 +13,7 @@ import { MembershipRole } from "../domain/models/gym";
 import { MAX_SEGMENTS, ScoreType, WorkoutFormat, type Workout } from "../domain/models/workout";
 import { countSessions } from "../domain/tracking/sessions";
 import { newId } from "../ids";
+import { assignedWorkoutId, programmedWorkoutId } from "../../../test/first-segment";
 import {
   ensureAssignedWorkoutsForAthlete,
   reconcileAssignedWorkoutsForAthlete,
@@ -79,7 +80,6 @@ async function reservedSession(localDate: string) {
 
 function resultFor(segmentIndex: number, localDate: string, overrides = {}) {
   return {
-    segmentIndex,
     performedAt: `${localDate}T14:00:00Z`,
     scoreType: segmentIndex === 0 ? ScoreType.Load : ScoreType.None,
     peakLoad: segmentIndex === 0 ? 155 : undefined,
@@ -203,7 +203,7 @@ describe("Class Sessions with several Segments", () => {
     await programGymDay(gymId, owner.athleteId, day, emom, null, "append");
 
     await overrideAssignedWorkoutForAthlete(session.id, member.athleteId, {
-      segmentIndex: 1,
+      assignedWorkoutId: await assignedWorkoutId(session.id, member.athleteId, 1),
       movementIndex: 0,
       load: 65,
     });
@@ -215,8 +215,8 @@ describe("Class Sessions with several Segments", () => {
     await updateProgrammedWorkoutForSession(
       session.id,
       owner.athleteId,
+      await programmedWorkoutId(session.id, 1),
       { ...emom, name: "Longer EMOM", emomMinutes: 14 },
-      1,
     );
     await reconcileAssignedWorkoutsForAthlete(member.athleteId);
     expect(names(await assignedTo(session.id))).toEqual(["Squats", "Longer EMOM"]);
@@ -225,7 +225,7 @@ describe("Class Sessions with several Segments", () => {
     await expect(
       promoteLoadAdjustmentForAthlete(member.athleteId, {
         classSessionId: session.id,
-        segmentIndex: 0,
+        assignedWorkoutId: await assignedWorkoutId(session.id, member.athleteId, 0),
         movementIndex: 0,
         reason: "capability",
       }),
@@ -233,7 +233,7 @@ describe("Class Sessions with several Segments", () => {
     await expect(
       promoteLoadAdjustmentForAthlete(member.athleteId, {
         classSessionId: session.id,
-        segmentIndex: 1,
+        assignedWorkoutId: await assignedWorkoutId(session.id, member.athleteId, 1),
         movementIndex: 0,
         reason: "capability",
       }),
@@ -253,11 +253,14 @@ describe("Class Sessions with several Segments", () => {
     await programGymDayFromSource(gymId, owner.athleteId, day, source);
     await programGymDay(gymId, owner.athleteId, day, emom, null, "append");
 
-    const log = (segmentIndex: number, overrides = {}) =>
+    const log = async (segmentIndex: number, overrides = {}) =>
       logAssignedWorkoutResultForAthlete(
         session.id,
         member.athleteId,
-        resultFor(segmentIndex, day, overrides),
+        {
+          ...resultFor(segmentIndex, day, overrides),
+          assignedWorkoutId: await assignedWorkoutId(session.id, member.athleteId, segmentIndex),
+        },
         afterClass,
       );
     const { result, prs } = await log(0);
@@ -265,16 +268,26 @@ describe("Class Sessions with several Segments", () => {
     expect(prs).toMatchObject([{ referenceType: "workout", referenceId: source, value: 155 }]);
     expect((await assignedTo(session.id)).map(({ resultLogged }) => resultLogged)).toEqual([true, false]);
 
-    const override = (segmentIndex: number) =>
+    const override = async (segmentIndex: number) =>
       overrideAssignedWorkoutForAthlete(session.id, member.athleteId, {
-        segmentIndex,
+        assignedWorkoutId: await assignedWorkoutId(session.id, member.athleteId, segmentIndex),
         movementIndex: 0,
         reps: 3,
       });
     await expect(override(0)).rejects.toThrow("completed Assigned Workout");
     await expect(override(1)).resolves.toBeNull();
-    await updateProgrammedWorkoutForSession(session.id, owner.athleteId, { ...squats, name: "Changed" }, 0);
-    await updateProgrammedWorkoutForSession(session.id, owner.athleteId, { ...emom, name: "Changed" }, 1);
+    await updateProgrammedWorkoutForSession(
+      session.id,
+      owner.athleteId,
+      await programmedWorkoutId(session.id, 0),
+      { ...squats, name: "Changed" },
+    );
+    await updateProgrammedWorkoutForSession(
+      session.id,
+      owner.athleteId,
+      await programmedWorkoutId(session.id, 1),
+      { ...emom, name: "Changed" },
+    );
     expect(names(await assignedTo(session.id))).toEqual(["Squats", "Changed"]);
 
     await expect(log(0)).rejects.toThrow();
@@ -286,36 +299,93 @@ describe("Class Sessions with several Segments", () => {
     );
     expect(results).toHaveLength(2);
     expect(countSessions(results)).toBe(1);
-    await expect(removeProgrammedSegmentForSession(session.id, owner.athleteId, 0)).rejects.toThrow(
-      "logged Segment",
-    );
+    await expect(
+      removeProgrammedSegmentForSession(
+        session.id,
+        owner.athleteId,
+        await programmedWorkoutId(session.id, 0),
+      ),
+    ).rejects.toThrow("logged Segment");
   });
 
   it("removes a Segment and closes the gap, keeping athletes' edits to the others", async () => {
     const day = "2027-06-14";
     const session = await reservedSession(day);
+    const remove = async (segmentIndex: number, athleteId = owner.athleteId) =>
+      removeProgrammedSegmentForSession(
+        session.id,
+        athleteId,
+        await programmedWorkoutId(session.id, segmentIndex),
+      );
     await programGymDay(gymId, owner.athleteId, day, squats);
     await programGymDay(gymId, owner.athleteId, day, { ...emom, name: "Middle" }, null, "append");
     await programGymDay(gymId, owner.athleteId, day, emom, null, "append");
     await overrideAssignedWorkoutForAthlete(session.id, member.athleteId, {
-      segmentIndex: 2,
+      assignedWorkoutId: await assignedWorkoutId(session.id, member.athleteId, 2),
       movementIndex: 1,
       reps: 7,
     });
 
     await expect(
-      removeProgrammedSegmentForSession(session.id, member.athleteId, 1),
+      remove(1, member.athleteId),
     ).rejects.toThrow("not found");
-    await removeProgrammedSegmentForSession(session.id, owner.athleteId, 1);
+    await remove(1);
     expect(names(await programmedFor(session.id))).toEqual(["Squats", "Bench EMOM"]);
     const assigned = await assignedTo(session.id);
     expect(assigned.map(({ segmentIndex }) => segmentIndex)).toEqual([0, 1]);
     expect(assigned[1].workout.movements[1].reps).toBe(7);
 
-    await removeProgrammedSegmentForSession(session.id, owner.athleteId, 0);
-    await expect(removeProgrammedSegmentForSession(session.id, owner.athleteId, 0)).rejects.toThrow(
+    await remove(0);
+    await expect(remove(0)).rejects.toThrow(
       "at least one Segment",
     );
+  });
+});
+
+describe("a page that predates a removed Segment", () => {
+  it("still writes to the Segment it was showing", async () => {
+    const day = "2027-06-21";
+    const session = await reservedSession(day);
+    await programGymDay(gymId, owner.athleteId, day, squats);
+    await programGymDay(gymId, owner.athleteId, day, emom, null, "append");
+    await programGymDay(gymId, owner.athleteId, day, { ...emom, name: "Last" }, null, "append");
+    const [squatsId, emomId] = [
+      await programmedWorkoutId(session.id, 0),
+      await programmedWorkoutId(session.id, 1),
+    ];
+    const shownEmom = await assignedWorkoutId(session.id, member.athleteId, 1);
+    await removeProgrammedSegmentForSession(session.id, owner.athleteId, squatsId);
+
+    await expect(
+      removeProgrammedSegmentForSession(session.id, owner.athleteId, squatsId),
+    ).rejects.toThrow("Programmed Workout not found");
+    await overrideAssignedWorkoutForAthlete(session.id, member.athleteId, {
+      assignedWorkoutId: shownEmom,
+      movementIndex: 1,
+      reps: 4,
+    });
+    await updateProgrammedWorkoutForSession(session.id, owner.athleteId, emomId, {
+      ...emom,
+      name: "Edited",
+    });
+    await logAssignedWorkoutResultForAthlete(
+      session.id,
+      member.athleteId,
+      { ...resultFor(1, day), assignedWorkoutId: shownEmom },
+      afterClass,
+    );
+
+    const assigned = await assignedTo(session.id);
+    expect(
+      assigned.map(({ workout, resultLogged }) => [
+        workout.name,
+        workout.movements[1].reps,
+        resultLogged,
+      ]),
+    ).toEqual([
+      ["Edited", 4, true],
+      ["Last", 10, false],
+    ]);
   });
 });
 

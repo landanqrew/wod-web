@@ -24,6 +24,7 @@ import {
 } from "@/lib/actions/gym-library";
 import { MembershipRole, type Gym, type GymMember } from "@/lib/domain/models/gym";
 import type { AssignedSegment } from "@/lib/data/assigned-workout";
+import type { ProgrammedWorkout } from "@/lib/domain/models/programmed-workout";
 import type { SegmentTarget } from "@/lib/training/programmed-workout";
 import type { ClassSessionSummary, GymClass } from "@/lib/domain/models/gym-class";
 import type { ClassSessionRoster } from "@/lib/domain/models/roster";
@@ -60,8 +61,10 @@ type ProgrammingDraft = {
   gymId: string;
   sessionId?: string;
   localDate: string;
-  /** The Segment being written; always a position when editing one session. */
-  target: SegmentTarget;
+  /** The Segment being edited, when it's one session's rather than a whole gym-day's. */
+  programmedWorkoutId?: string;
+  /** The gym-day's Segment being written; null when only the Gym Library is. */
+  target: SegmentTarget | null;
   workout: Workout;
   movementsJson: string;
   sourceWorkoutId?: string;
@@ -72,7 +75,7 @@ type ProgrammingNumberField = "timeCap" | "rounds" | "workInterval" | "restInter
 
 type OverrideDraft = {
   sessionId: string;
-  segmentIndex: number;
+  assignedWorkoutId: string;
   movementIndex: number;
   movementId: string;
   reps: string;
@@ -88,7 +91,7 @@ type OverrideDraft = {
 
 type PromotionPrompt = {
   sessionId: string;
-  segmentIndex: number;
+  assignedWorkoutId: string;
   movementIndex: number;
   movementName: string;
   percent: number;
@@ -108,7 +111,7 @@ export function ClassesClient({
 }: {
   gyms: Gym[];
   upcomingSessions: ClassSessionSummary[];
-  programmedWorkoutsBySession: Record<string, Workout[] | undefined>;
+  programmedWorkoutsBySession: Record<string, ProgrammedWorkout[] | undefined>;
   assignedWorkoutsBySession: Record<string, AssignedSegment[] | undefined>;
   fatigueAdviceBySession: Record<string, MuscleLoadAdvice[]>;
   classesByGym: Record<string, GymClass[]>;
@@ -123,7 +126,7 @@ export function ClassesClient({
   const [draft, setDraft] = React.useState<Draft | null>(null);
   const [programmingDraft, setProgrammingDraft] = React.useState<ProgrammingDraft | null>(null);
   const [programmingDate, setProgrammingDate] = React.useState("");
-  const [programmingTarget, setProgrammingTarget] = React.useState<SegmentTarget>(0);
+  const [programmingTarget, setProgrammingTarget] = React.useState<SegmentTarget | null>(0);
   const [generateFormat, setGenerateFormat] = React.useState<WorkoutFormat>(WorkoutFormat.AMRAP);
   const [sourceSelection, setSourceSelection] = React.useState("");
   const [overrideDraft, setOverrideDraft] = React.useState<OverrideDraft | null>(null);
@@ -297,14 +300,14 @@ export function ClassesClient({
     });
   }
 
-  function beginProgrammedWorkoutEdit(session: ClassSessionSummary, segmentIndex: number) {
-    const workout = programmedWorkoutsBySession[session.id]?.[segmentIndex];
-    if (!workout) return;
+  function beginProgrammedWorkoutEdit(session: ClassSessionSummary, programmed: ProgrammedWorkout) {
+    const { workout } = programmed;
     setProgrammingDraft({
       gymId: session.gymId,
       sessionId: session.id,
       localDate: session.localDate,
-      target: segmentIndex,
+      programmedWorkoutId: programmed.id,
+      target: programmed.segmentIndex,
       workout,
       movementsJson: JSON.stringify(
         workout.movements.map(({ movement: _movement, ...prescription }) => prescription),
@@ -315,30 +318,27 @@ export function ClassesClient({
   }
 
   function saveProgrammedWorkout() {
-    if (!programmingDraft) return;
+    if (!programmingDraft || programmingDraft.target === null) return;
+    const { sessionId, programmedWorkoutId, target } = programmingDraft;
     startTransition(async () => {
       try {
         const movements = JSON.parse(programmingDraft.movementsJson) as MovementPrescription[];
         const workout = { ...programmingDraft.workout, movements };
-        const result = programmingDraft.sessionId
-          ? await updateSessionProgrammedWorkoutAction(
-              programmingDraft.sessionId,
-              workout,
-              programmingDraft.target,
-            )
+        const result = sessionId && programmedWorkoutId
+          ? await updateSessionProgrammedWorkoutAction(sessionId, programmedWorkoutId, workout)
           : programmingDraft.sourceWorkoutId
             ? await programGymDayFromSourceAction(
                 programmingDraft.gymId,
                 programmingDraft.localDate,
                 programmingDraft.sourceWorkoutId,
                 workout,
-                programmingDraft.target,
+                target,
               )
           : await programGymDayAction(
               programmingDraft.gymId,
               programmingDraft.localDate,
               workout,
-              programmingDraft.target,
+              target,
             );
         toast.success(
           programmingDraft.sessionId ? "Class Session workout updated" : "Workout programmed for the gym-day",
@@ -359,18 +359,19 @@ export function ClassesClient({
     });
   }
 
-  function removeSegment(classSessionId: string, segmentIndex: number) {
+  function removeSegment(classSessionId: string, programmedWorkoutId: string) {
     if (!window.confirm("This removes the segment and every athlete's edits to it. Continue?")) return;
     startTransition(async () => {
       try {
-        await removeSessionSegmentAction(classSessionId, segmentIndex);
+        await removeSessionSegmentAction(classSessionId, programmedWorkoutId);
         toast.success("Segment removed");
         setProgrammingDraft(null);
         setOverrideDraft(null);
         setPromotionPrompt(null);
         refreshClasses();
       } catch {
-        toast.error("Could not remove that segment.");
+        toast.error("Could not remove that segment. It may be logged or already gone.");
+        refreshClasses();
       }
     });
   }
@@ -446,7 +447,7 @@ export function ClassesClient({
   }
 
   function generateGymDay(localDate: string) {
-    if (!selectedGym) return;
+    if (!selectedGym || effectiveTarget === null) return;
     startTransition(async () => {
       try {
         const result = await generateGymDayAction(
@@ -501,7 +502,7 @@ export function ClassesClient({
 
   function beginOverride(
     sessionId: string,
-    segmentIndex: number,
+    assignedWorkoutId: string,
     movementIndex: number,
     prescription: MovementPrescription,
   ) {
@@ -513,7 +514,7 @@ export function ClassesClient({
     };
     setOverrideDraft({
       sessionId,
-      segmentIndex,
+      assignedWorkoutId,
       movementIndex,
       ...initial,
       initial,
@@ -529,7 +530,7 @@ export function ClassesClient({
             ? undefined
             : Number(overrideDraft[field]);
         const result = await overrideAssignedWorkoutAction(overrideDraft.sessionId, {
-          segmentIndex: overrideDraft.segmentIndex,
+          assignedWorkoutId: overrideDraft.assignedWorkoutId,
           movementIndex: overrideDraft.movementIndex,
           movementId:
             overrideDraft.movementId === overrideDraft.initial.movementId ? undefined : overrideDraft.movementId,
@@ -540,7 +541,7 @@ export function ClassesClient({
         if (result.loadAdjustmentOffer) {
           setPromotionPrompt({
             sessionId: overrideDraft.sessionId,
-            segmentIndex: overrideDraft.segmentIndex,
+            assignedWorkoutId: overrideDraft.assignedWorkoutId,
             movementIndex: overrideDraft.movementIndex,
             movementName: result.loadAdjustmentOffer.movementName,
             percent: result.loadAdjustmentOffer.percent,
@@ -561,7 +562,7 @@ export function ClassesClient({
       try {
         const result = await promoteLoadAdjustmentAction({
           classSessionId: promotionPrompt.sessionId,
-          segmentIndex: promotionPrompt.segmentIndex,
+          assignedWorkoutId: promotionPrompt.assignedWorkoutId,
           movementIndex: promotionPrompt.movementIndex,
           reason,
           reviewAfterSessions: 5,
@@ -621,9 +622,11 @@ export function ClassesClient({
     .reduce((longest, segments) => (segments.length > longest.length ? segments : longest), []);
   const isTargetOffered =
     programmingTarget === "append"
-      ? daySegments.length > 0 && daySegments.length < MAX_SEGMENTS
-      : programmingTarget < daySegments.length;
-  const effectiveTarget: SegmentTarget = isTargetOffered ? programmingTarget : 0;
+      ? daySegments.length < MAX_SEGMENTS
+      : programmingTarget !== null && programmingTarget < daySegments.length;
+  // When the chosen Segment isn't there to write, ask again rather than overwrite another.
+  const chosenTarget = isTargetOffered ? programmingTarget : null;
+  const effectiveTarget: SegmentTarget | null = daySegments.length === 0 ? 0 : chosenTarget;
   const loggingSegments = logging ? (assignedWorkoutsBySession[logging.sessionId] ?? []) : [];
   const canProgram =
     selectedGym?.membershipRole === MembershipRole.Owner || selectedGym?.membershipRole === MembershipRole.Coach;
@@ -776,14 +779,19 @@ export function ClassesClient({
             {daySegments.length > 0 ? (
               <FieldRow label="Segment" className="min-w-56">
                 <Select
-                  value={String(effectiveTarget)}
+                  value={String(effectiveTarget ?? "")}
                   onChange={(event) =>
                     setProgrammingTarget(
                       event.target.value === "append" ? "append" : Number(event.target.value),
                     )
                   }
                 >
-                  {daySegments.map((workout, index) => (
+                  {effectiveTarget === null ? (
+                    <option value="" disabled>
+                      Choose a segment
+                    </option>
+                  ) : null}
+                  {daySegments.map(({ workout }, index) => (
                     <option key={index} value={index}>
                       Replace {index + 1} · {workout.name}
                     </option>
@@ -807,7 +815,7 @@ export function ClassesClient({
                 ))}
               </Select>
             </FieldRow>
-            <Button disabled={pending || !sourceSelection} onClick={() => beginFromSource(effectiveProgrammingDate)}>
+            <Button disabled={pending || effectiveTarget === null || !sourceSelection} onClick={() => beginFromSource(effectiveProgrammingDate)}>
               Use source
             </Button>
             <FieldRow label="Format to generate" className="min-w-40">
@@ -822,10 +830,10 @@ export function ClassesClient({
                 ))}
               </Select>
             </FieldRow>
-            <Button variant="primary" disabled={pending} onClick={() => generateGymDay(effectiveProgrammingDate)}>
+            <Button variant="primary" disabled={pending || effectiveTarget === null} onClick={() => generateGymDay(effectiveProgrammingDate)}>
               Generate from floor
             </Button>
-            <Button disabled={pending} onClick={() => beginManualProgramming(effectiveProgrammingDate)}>
+            <Button disabled={pending || effectiveTarget === null} onClick={() => beginManualProgramming(effectiveProgrammingDate)}>
               Write by hand
             </Button>
           </div>
@@ -985,7 +993,7 @@ export function ClassesClient({
           </FieldRow>
           <div className="flex flex-wrap gap-2">
             {!programmingDraft.libraryWorkoutId && programmingDraft.localDate ? (
-              <Button variant="primary" disabled={pending} onClick={saveProgrammedWorkout}>
+              <Button variant="primary" disabled={pending || programmingDraft.target === null} onClick={saveProgrammedWorkout}>
                 {programmingDraft.sessionId
                   ? "Save this Session"
                   : programmingDraft.target === "append"
@@ -1086,24 +1094,24 @@ export function ClassesClient({
               <p className="text-xs text-subtle">
                 Coach {session.coachName ?? "TBD"} · capacity {session.capacity}
               </p>
-              {programmedWorkoutsBySession[session.id]?.map((workout, segmentIndex, all) => (
-                <div key={segmentIndex} className="rounded-xl border border-border bg-app p-3">
+              {programmedWorkoutsBySession[session.id]?.map((programmed, segmentIndex, all) => (
+                <div key={programmed.id} className="rounded-xl border border-border bg-app p-3">
                   <p className="text-sm font-semibold">
                     {all.length > 1 ? (
                       <span className="mr-2 font-mono text-subtle">{segmentIndex + 1}</span>
                     ) : null}
-                    {workout.name}
+                    {programmed.workout.name}
                   </p>
-                  <IntervalLine workout={workout} />
+                  <IntervalLine workout={programmed.workout} />
                   <p className="mt-1 text-xs text-subtle">
-                    {workout.movements.map(prescriptionLine).join(" · ")}
+                    {programmed.workout.movements.map(prescriptionLine).join(" · ")}
                   </p>
                   {!sessionHasStarted(session.startsAt) && canProgram ? (
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         disabled={pending}
-                        onClick={() => beginProgrammedWorkoutEdit(session, segmentIndex)}
+                        onClick={() => beginProgrammedWorkoutEdit(session, programmed)}
                       >
                         {all.length > 1 ? "Edit segment" : "Edit this Session workout"}
                       </Button>
@@ -1112,7 +1120,7 @@ export function ClassesClient({
                           size="sm"
                           variant="danger"
                           disabled={pending}
-                          onClick={() => removeSegment(session.id, segmentIndex)}
+                          onClick={() => removeSegment(session.id, programmed.id)}
                         >
                           Remove
                         </Button>
@@ -1148,7 +1156,7 @@ export function ClassesClient({
                                 size="sm"
                                 disabled={pending}
                                 onClick={() =>
-                                  beginOverride(session.id, segmentIndex, movementIndex, prescription)
+                                  beginOverride(session.id, assigned.id, movementIndex, prescription)
                                 }
                               >
                                 Edit
@@ -1408,7 +1416,8 @@ export function ClassesClient({
           key={logging.sessionId}
           selection={logging.selection}
           onClose={() => setLogging(null)}
-          segments={loggingSegments.map(({ workout, resultLogged }) => ({
+          segments={loggingSegments.map(({ id, workout, resultLogged }) => ({
+            id,
             workout,
             logged: resultLogged,
           }))}

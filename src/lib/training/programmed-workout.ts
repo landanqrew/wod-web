@@ -569,8 +569,8 @@ export async function generateProgrammedWorkoutForGymDay(
 export async function updateProgrammedWorkoutForSession(
   classSessionId: string,
   athleteId: string,
+  programmedWorkoutId: string,
   rawWorkout: unknown,
-  segmentIndex = 0,
 ): Promise<ProgrammedWorkoutWriteResult> {
   return db.transaction(async (tx) => {
     const [candidate] = await tx
@@ -619,16 +619,16 @@ export async function updateProgrammedWorkoutForSession(
       .where(
         and(
           eq(programmedWorkouts.classSessionId, classSessionId),
-          eq(programmedWorkouts.segmentIndex, segmentIndex),
+          eq(programmedWorkouts.id, programmedWorkoutId),
         ),
       )
-      .returning({ id: programmedWorkouts.id });
+      .returning({ id: programmedWorkouts.id, segmentIndex: programmedWorkouts.segmentIndex });
     if (!updated) throw new Error("Programmed Workout not found");
     await materialiseForReservationsInTransaction(
       tx,
       candidate.gymId,
       session,
-      segmentIndex,
+      updated.segmentIndex,
       workout,
     );
     return {
@@ -649,7 +649,7 @@ export async function updateProgrammedWorkoutForSession(
 export async function removeProgrammedSegmentForSession(
   classSessionId: string,
   athleteId: string,
-  segmentIndex: number,
+  programmedWorkoutId: string,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [candidate] = await tx
@@ -672,8 +672,9 @@ export async function removeProgrammedSegmentForSession(
       "Class Session not found",
     );
     const segments = await getSegmentsInTransaction(tx, classSessionId);
-    const removed = segments.find((segment) => segment.segmentIndex === segmentIndex);
+    const removed = segments.find(({ id }) => id === programmedWorkoutId);
     if (!removed) throw new Error("Programmed Workout not found");
+    const { segmentIndex } = removed;
     if (segments.length === 1) throw new Error("A Class Session keeps at least one Segment");
 
     const assigned = await tx

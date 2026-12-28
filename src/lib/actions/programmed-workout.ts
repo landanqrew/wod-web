@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAthlete } from "../data/athlete";
 import type { ProgramOptions } from "../domain/programming";
-import { generateOptionsSchema, segmentIndexSchema, segmentTargetSchema } from "../validation";
+import { generateOptionsSchema, segmentTargetSchema } from "../validation";
 import {
   generateProgrammedWorkoutForGymDay,
   programGymDay,
@@ -72,15 +72,15 @@ export async function generateGymDayAction(
 
 export async function updateSessionProgrammedWorkoutAction(
   classSessionId: string,
+  programmedWorkoutId: string,
   workout: unknown,
-  segmentIndex?: unknown,
 ) {
   const athlete = await requireAthlete();
   const result = await updateProgrammedWorkoutForSession(
     classSessionId,
     athlete.id,
+    programmedWorkoutId,
     workout,
-    segmentIndexSchema.parse(segmentIndex),
   );
   revalidatePath("/classes");
   return result;
@@ -88,13 +88,9 @@ export async function updateSessionProgrammedWorkoutAction(
 
 export async function removeSessionSegmentAction(
   classSessionId: string,
-  segmentIndex: unknown,
+  programmedWorkoutId: string,
 ) {
   const athlete = await requireAthlete();
-  await removeProgrammedSegmentForSession(
-    classSessionId,
-    athlete.id,
-    segmentIndexSchema.parse(segmentIndex),
-  );
+  await removeProgrammedSegmentForSession(classSessionId, athlete.id, programmedWorkoutId);
   revalidatePath("/classes");
 }

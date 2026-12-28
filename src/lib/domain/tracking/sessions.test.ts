@@ -62,6 +62,13 @@ describe("sessions", () => {
     expect(countSessions(results)).toBe(3);
   });
 
+  it("counts a training day once however many segments it had", () => {
+    const { dayDistribution } = new VolumeTracker(
+      results.filter(({ sessionGroupId }) => sessionGroupId),
+    ).summarize("2026-06-01", "2026-06-30");
+    expect(dayDistribution.reduce((total, count) => total + count, 0)).toBe(1);
+  });
+
   it("counts a session as Rx only when every segment was", () => {
     const summary = new VolumeTracker([
       ...results,

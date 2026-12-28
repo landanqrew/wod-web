@@ -143,7 +143,7 @@ export async function logAssignedWorkoutResultForAthlete(
         and(
           eq(reservations.classSessionId, classSessionId),
           eq(reservations.athleteId, athleteId),
-          eq(assignedWorkouts.segmentIndex, input.segmentIndex),
+          eq(assignedWorkouts.id, input.assignedWorkoutId),
         ),
       )
       .limit(1)

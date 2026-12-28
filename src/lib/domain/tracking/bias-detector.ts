@@ -171,7 +171,7 @@ export class BiasDetector {
       insights.push({
         category: "frequency",
         severity: "info",
-        message: `Only ${results.length} workout(s) in the last ${periodDays} days`,
+        message: `Only ${countSessions(results)} workout(s) in the last ${periodDays} days`,
         recommendation: "Log more workouts for meaningful bias analysis.",
       });
     }

@@ -16,7 +16,7 @@ export function BenchmarkActions({ workout }: { workout: Workout }) {
       <LogResultPane
         selection={logging}
         onClose={() => setLogging(null)}
-        segments={[{ workout, persistWorkout: true }]}
+        segments={[{ id: workout.id, workout, persistWorkout: true }]}
       />
     </>
   );

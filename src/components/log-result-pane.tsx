@@ -37,7 +37,11 @@ const FEEDBACK_OPTIONS: { value: LoadFeedback; label: string }[] = [
 
 /** A Segment that can still be logged, or already has been. */
 export type LoggableSegment = {
+  /** Stays the same while the pane is open; in a class, the Assigned Workout's id. */
+  id: string;
   workout: Workout;
+  /** Where the result is filed when that isn't the workout shown, as for a scaled benchmark. */
+  resultWorkoutId?: string;
   /** Pass true when the workout isn't persisted yet (freshly generated). */
   persistWorkout?: boolean;
   scalingTier?: DifficultyTier;
@@ -67,13 +71,14 @@ type LogForm = {
   feedback: Record<string, LoadFeedback>;
 };
 
-type FormEntry = { workout: Workout; form: LogForm };
+type FormEntry = { id: string; workout: Workout; form: LogForm };
 
-function newEntry({ workout, scalingTier }: LoggableSegment): FormEntry {
+function newEntry({ id, workout, scalingTier }: LoggableSegment): FormEntry {
   return {
+    id,
     workout,
     form: {
-      rx: true,
+      rx: (scalingTier ?? DifficultyTier.Rx) === DifficultyTier.Rx,
       tier: scalingTier ?? DifficultyTier.Rx,
       rpe: undefined,
       notes: "",
@@ -83,6 +88,14 @@ function newEntry({ workout, scalingTier }: LoggableSegment): FormEntry {
       feedback: {},
     },
   };
+}
+
+/** Keep what was typed through a refresh, which delivers equal workouts as new objects. */
+function carryEntry(entries: FormEntry[], segment: LoggableSegment): FormEntry {
+  const current = entries.find(({ id }) => id === segment.id);
+  return current && JSON.stringify(current.workout) === JSON.stringify(segment.workout)
+    ? { ...current, workout: segment.workout }
+    : newEntry(segment);
 }
 
 /** Logs a session's Segments from one screen, as one result each. */
@@ -105,13 +118,11 @@ export function LogResultPane({
   // The pane stays mounted while the workouts behind it are regenerated or edited.
   if (
     entries.length !== segments.length ||
-    entries.some(({ workout }, index) => workout !== segments[index].workout)
+    entries.some(
+      ({ id, workout }, index) => id !== segments[index].id || workout !== segments[index].workout,
+    )
   ) {
-    setEntries(
-      segments.map((segment) =>
-        entries.find(({ workout }) => workout === segment.workout) ?? newEntry(segment),
-      ),
-    );
+    setEntries(segments.map((segment) => carryEntry(entries, segment)));
   }
   if (openedFor !== selection) {
     setOpenedFor(selection);
@@ -156,20 +167,20 @@ export function LogResultPane({
         input: resultInput(entries[index].workout, entries[index].form),
       }));
       for (const { index, input } of inputs) {
-        const { workout, persistWorkout } = segments[index];
+        const { id, workout, resultWorkoutId, persistWorkout } = segments[index];
         const performedAt = new Date().toISOString();
         const { prs } = classSessionId
           ? await logAssignedWorkoutResultAction(classSessionId, {
               ...input,
               performedAt,
-              segmentIndex: index,
+              assignedWorkoutId: id,
             })
           : await logResultAction({
               ...input,
               performedAt,
-              workoutId: workout.id,
+              workoutId: resultWorkoutId ?? workout.id,
               workout: persistWorkout ? stripWorkout(workout) : undefined,
-              sessionGroupId: isMulti ? sessionGroupId : undefined,
+              sessionGroupId,
             });
         setJustSaved((prev) => new Set(prev).add(index));
         onLogged?.(index);

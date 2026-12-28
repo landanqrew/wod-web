@@ -100,6 +100,8 @@ export function GenerateClient({
 
   /** Generate every Segment, or only those `keep` doesn't hold on to. */
   async function generate(keep: GeneratedSegment[] = []) {
+    // Swapping out a lone workout that hasn't been logged carries on the same session.
+    const isNewSession = keep.length === 0 && !(lone && !lone.logged);
     setPending(true);
     try {
       const kept = settings.map(({ key }) => keep.find((s) => s.settings.key === key));
@@ -119,8 +121,8 @@ export function GenerateClient({
         ),
       );
       setSession(null);
+      if (isNewSession) setSessionGroupId(crypto.randomUUID());
       if (keep.length === 0) {
-        setSessionGroupId(crypto.randomUUID());
         setSettingsOpen(false);
         if (window.matchMedia("(width < 48rem)").matches) {
           topRef.current?.closest("main")?.scrollTo({ top: 0 });
@@ -203,7 +205,7 @@ export function GenerateClient({
         size="sm"
         variant="primary"
         onClick={() => setLogging(unlogged)}
-        disabled={unlogged.length === 0}
+        disabled={pending || unlogged.length === 0}
         className="ml-auto max-md:hidden"
       >
         {isMulti ? "Log session" : "Log result"}
@@ -396,7 +398,7 @@ export function GenerateClient({
                       <Button
                         size="sm"
                         onClick={() => setLogging([index])}
-                        disabled={segment.logged}
+                        disabled={pending || segment.logged}
                         className="ml-auto"
                       >
                         {segment.logged ? "Logged" : "Log"}
@@ -433,7 +435,7 @@ export function GenerateClient({
             <Button
               variant="primary"
               onClick={() => setLogging(unlogged)}
-              disabled={unlogged.length === 0}
+              disabled={pending || unlogged.length === 0}
               className="flex-1"
             >
               {isMulti ? "Log session" : "Log result"}
@@ -456,8 +458,11 @@ export function GenerateClient({
             selection={logging}
             onClose={() => setLogging(null)}
             segments={segments.map((segment) => ({
+              id: segment.settings.key,
               workout: activeWorkout(segment),
-              persistWorkout: !segment.saved,
+              // A scaled benchmark is an attempt at that benchmark, not a workout of its own.
+              resultWorkoutId: segment.base.isBenchmark ? segment.base.id : undefined,
+              persistWorkout: !segment.base.isBenchmark,
               scalingTier: segment.tiers ? segment.tier : undefined,
               logged: segment.logged,
             }))}

@@ -30,14 +30,14 @@ export const prescriptionSchema = z.object({
   notes: z.string().max(400).optional(),
 });
 
-export const segmentIndexSchema = z.number().int().min(0).max(MAX_SEGMENTS - 1).default(0);
+const segmentIndexSchema = z.number().int().min(0).max(MAX_SEGMENTS - 1).default(0);
 
 /** Which of a Class Session's Segments to write: replace one, or add another. */
 export const segmentTargetSchema = z.union([z.literal("append"), segmentIndexSchema]);
 
 export const assignedWorkoutOverrideSchema = z
   .object({
-    segmentIndex: segmentIndexSchema,
+    assignedWorkoutId: z.string().min(1),
     movementIndex: z.number().int().nonnegative().max(19),
     movementId: z.string().min(1).optional(),
     reps: z.number().int().nonnegative().max(10_000).optional(),
@@ -55,7 +55,7 @@ export const assignedWorkoutOverrideSchema = z
 
 export const promoteLoadAdjustmentSchema = z.object({
   classSessionId: z.string().min(1),
-  segmentIndex: segmentIndexSchema,
+  assignedWorkoutId: z.string().min(1),
   movementIndex: z.number().int().nonnegative().max(19),
   reason: z.enum(["capability", "injury"]),
   reviewAfterSessions: z.number().int().min(1).max(20).default(5),
@@ -314,7 +314,7 @@ export const assignedWorkoutResultSchema = logResultSchema.omit({
   workout: true,
   workoutId: true,
   sessionGroupId: true,
-}).extend({ segmentIndex: segmentIndexSchema });
+}).extend({ assignedWorkoutId: z.string().min(1) });
 
 const localDateSchema = z
   .string()

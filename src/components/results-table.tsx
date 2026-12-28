@@ -142,7 +142,7 @@ export function ResultsTable({
 }
 
 function sessionLabel(session: WorkoutResult[]): string {
-  return `Session · ${formatShortDate(session[0].performedAt)} · ${session.length} segments`;
+  return `Session · ${formatShortDate(session[0].performedAt)}`;
 }
 
 function ResultTags({ result, isPR }: { result: WorkoutResult; isPR: boolean }) {

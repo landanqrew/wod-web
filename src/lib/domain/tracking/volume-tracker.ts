@@ -63,12 +63,12 @@ export class VolumeTracker {
     const rpeValues: number[] = [];
     const dayDistribution = new Array(7).fill(0);
 
+    for (const [first] of groupBySession(results)) {
+      dayDistribution[new Date(first.performedAt).getUTCDay()]++;
+    }
+
     for (const result of results) {
       if (result.rpe !== undefined) rpeValues.push(result.rpe);
-
-      // Day of week
-      const date = new Date(result.performedAt);
-      dayDistribution[date.getUTCDay()]++;
 
       // Process movement results
       for (const mr of result.movementResults) {

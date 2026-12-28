@@ -62,7 +62,7 @@ export async function getGymLibrary(
       .select({
         workout: workouts,
         lastRunAt: lastRunAtExpression,
-        programmedRunCount: sql<number>`count(${classSessions.id}) filter (
+        programmedRunCount: sql<number>`count(distinct ${classSessions.id}) filter (
           where ${gymClasses.gymId} = ${gymId}
             and ${classSessions.startsAt} <= ${now}
             and ${classSessions.cancelledAt} is null

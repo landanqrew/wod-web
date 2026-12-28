@@ -52,7 +52,7 @@ export default async function ClassesPage() {
         async (session) =>
           [
             session.id,
-            (await getProgrammedWorkoutsForSession(session.id, athlete.id)).map(({ workout }) => workout),
+            await getProgrammedWorkoutsForSession(session.id, athlete.id),
           ] as const
       )
   );

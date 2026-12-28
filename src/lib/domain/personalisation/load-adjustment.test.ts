@@ -64,6 +64,25 @@ describe("Load Adjustment policy", () => {
     ).toEqual({ cleanSessionRun: 5, reviewDue: true });
   });
 
+  it("counts a session once, and only when every Segment in it was clean", () => {
+    const policy = {
+      movementId: "thruster",
+      referenceLoad: 67,
+      createdAt: "2027-04-01T00:00:00.000Z",
+      requiredCleanSessions: 3,
+    };
+    const segment = (id: string, date: string, load: number) => ({
+      ...result(date, true, load),
+      id,
+      sessionGroupId: `session_${date}`,
+    });
+    const clean = [segment("a", "2027-04-06", 67), segment("b", "2027-04-06", 67)];
+    expect(loadAdjustmentReview(clean, policy).cleanSessionRun).toBe(1);
+    expect(
+      loadAdjustmentReview([...clean, segment("c", "2027-04-06", 40)], policy).cleanSessionRun,
+    ).toBe(0);
+  });
+
   it("resets the clean run on a scaled, light, or pre-promotion result", () => {
     const results = [
       result("2027-04-06", true, 67),

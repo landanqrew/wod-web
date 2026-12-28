@@ -366,7 +366,7 @@ export const workoutResults = pgTable(
     ),
     sourceWorkoutId: text("source_workout_id"),
     classSessionId: text("class_session_id"),
-    /** Shared by the results of one solo session's Segments; null when it had only one. */
+    /** Shared by the results of one solo session's Segments. */
     sessionGroupId: text("session_group_id"),
     performedAt: timestamp("performed_at", { withTimezone: true }).notNull(),
     scoreType: text("score_type").notNull(),
