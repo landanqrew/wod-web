@@ -81,6 +81,13 @@ _Avoid_: Recovery, soreness, readiness
 A named definition — format, movements, rep schemes, scoring. Reusable and
 authorless in principle; a benchmark like Fran is a Workout.
 
+**Segment**:
+One Workout done in order within a single session — back squats, then an EMOM. A
+session holds up to four. Each keeps its own format, score and result, so there
+is no "multi-part" format. In a Class Session every Segment has its own
+Programmed Workout, and every athlete an Assigned Workout for each.
+_Avoid_: Block (a warm-up is a block but not a Segment), part, piece, section
+
 **Interval Preset**:
 A named interval session — Norwegian 4x4 — that fills in an Interval Workout's
 rounds, work, rest and movement. A starting point, not a format: everything it
@@ -144,7 +151,7 @@ writes loads in; Personalisation resolves the athlete's side.
 _Avoid_: Default load, prescribed weight
 
 **Programmed Workout**:
-A Workout a Gym publishes to a Class Session. Shared by everyone attending that
+A Workout a Gym publishes as one Segment of a Class Session. Shared by everyone attending that
 session and never mutated by an individual athlete. Normally fanned out to every
 session in a gym-day by one action, but independently editable afterwards.
 _Avoid_: Daily WOD, prescription, assignment
@@ -187,7 +194,8 @@ easy enough to talk in full sentences. Written on a Cardio prescription.
 _Avoid_: Intensity, level
 
 **Finisher**:
-A Cardio workout done straight after a strength workout. Logged separately.
+A Cardio Segment that closes out a session. Not a separate feature, just the
+usual name for one.
 _Avoid_: Cash-out, accessory
 
 **Phase**:

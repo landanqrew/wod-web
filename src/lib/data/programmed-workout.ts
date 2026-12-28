@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "../db";
 import {
   classSessions,
@@ -12,10 +12,11 @@ import { membershipHasPermission, GymPermission, type MembershipRole } from "../
 import type { ProgrammedWorkout } from "../domain/models/programmed-workout";
 import { hydrateWorkout } from "./training";
 
-export async function getProgrammedWorkoutForSession(
+/** A Class Session's Programmed Workouts, in Segment order. */
+export async function getProgrammedWorkoutsForSession(
   classSessionId: string,
   athleteId: string,
-): Promise<ProgrammedWorkout | null> {
+): Promise<ProgrammedWorkout[]> {
   const [session] = await db
     .select({ gymId: gymClasses.gymId })
     .from(classSessions)
@@ -54,10 +55,10 @@ export async function getProgrammedWorkoutForSession(
     if (!reservation) throw new Error("Class Session not found");
   }
 
-  const [row] = await db
+  const rows = await db
     .select()
     .from(programmedWorkouts)
     .where(eq(programmedWorkouts.classSessionId, classSessionId))
-    .limit(1);
-  return row ? { ...row, workout: hydrateWorkout(row.workout) } : null;
+    .orderBy(asc(programmedWorkouts.segmentIndex));
+  return rows.map((row) => ({ ...row, workout: hydrateWorkout(row.workout) }));
 }

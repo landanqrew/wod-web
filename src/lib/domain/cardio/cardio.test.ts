@@ -173,10 +173,10 @@ describe("cardio in a session", () => {
       createAthlete("a", "A", Sex.Male, [Equipment.Barbell, Equipment.Plates, Equipment.SquatRack]),
       { format: WorkoutFormat.Strength },
     );
-    const { session } = buildSession(athlete, { workout: strength, finisher: cardio("run") });
+    const { session } = buildSession(athlete, { segments: [strength, cardio("run")] });
     expect(session.blocks.map(({ type }) => type)).toEqual([
       SessionBlockType.WarmUp,
-      SessionBlockType.Metcon,
+      SessionBlockType.Strength,
       SessionBlockType.Cardio,
       SessionBlockType.CoolDown,
     ]);
@@ -187,7 +187,7 @@ describe("cardio in a session", () => {
   });
 
   it("runs a standalone cardio workout for its prescribed time", () => {
-    const { session } = buildSession(athlete, { workout: cardio("run") });
+    const { session } = buildSession(athlete, { segments: [cardio("run")] });
     expect(session.blocks[1]).toMatchObject({ type: SessionBlockType.Cardio, durationMinutes: 45 });
   });
 });

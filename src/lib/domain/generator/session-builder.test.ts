@@ -79,7 +79,7 @@ describe("buildSession", () => {
   it("accepts a pre-built benchmark workout", () => {
     const athlete = makeAthlete();
     const fran = getBenchmark("fran")!;
-    const result = buildSession(athlete, { workout: fran });
+    const result = buildSession(athlete, { segments: [fran] });
 
     const metcon = result.session.blocks.find(
       (b) => b.type === SessionBlockType.Metcon

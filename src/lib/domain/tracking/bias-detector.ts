@@ -4,6 +4,7 @@ import type { Workout } from "../models/workout";
 import { Modality, MovementPattern, Muscle } from "../models/body";
 import { getMovement } from "../movements/library";
 import { filterByDateRange } from "./history";
+import { countSessions } from "./sessions";
 
 /**
  * A single bias insight with severity and recommendation.
@@ -27,6 +28,7 @@ export interface BiasInsight {
 export interface BiasReport {
   /** Period analyzed */
   periodDays: number;
+  /** Sessions logged; one with several Segments counts once */
   totalWorkouts: number;
   insights: BiasInsight[];
   /** Distribution of modalities as percentages */
@@ -169,14 +171,14 @@ export class BiasDetector {
       insights.push({
         category: "frequency",
         severity: "info",
-        message: `Only ${results.length} workout(s) in the last ${periodDays} days`,
+        message: `Only ${countSessions(results)} workout(s) in the last ${periodDays} days`,
         recommendation: "Log more workouts for meaningful bias analysis.",
       });
     }
 
     return {
       periodDays,
-      totalWorkouts: results.length,
+      totalWorkouts: countSessions(results),
       insights,
       modalityDistribution,
       muscleDistribution,
@@ -356,9 +358,9 @@ export class BiasDetector {
   ): BiasInsight[] {
     const insights: BiasInsight[] = [];
 
-    const avgPerWeek = (results.length / periodDays) * 7;
+    const avgPerWeek = (countSessions(results) / periodDays) * 7;
     // Easy cardio is training, but not a reason to rest more.
-    const hardPerWeek = (results.filter((r) => !isEasyCardio(r)).length / periodDays) * 7;
+    const hardPerWeek = (countSessions(results.filter((r) => !isEasyCardio(r))) / periodDays) * 7;
 
     if (avgPerWeek < 2 && periodDays >= 14) {
       insights.push({

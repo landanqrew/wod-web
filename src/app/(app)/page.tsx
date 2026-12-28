@@ -6,6 +6,7 @@ import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DotWeek, RingGauge, Sparkline } from "@/components/charts";
 import { LogPastWorkoutButton } from "@/components/log-past-workout";
+import { groupBySession } from "@/lib/domain/tracking/sessions";
 import { ResultsTable } from "@/components/results-table";
 import { PRList } from "@/components/pr-list";
 import { Zone2Card } from "@/components/zone2-card";
@@ -225,7 +226,7 @@ export default async function DashboardPage() {
               </Link>
             }
           />
-          <ResultsTable results={results.slice(0, 8)} workouts={workouts} prs={prs} />
+          <ResultsTable results={groupBySession(results).slice(0, 8).flat()} workouts={workouts} prs={prs} />
         </Card>
 
         <Card className="px-4 pt-3.5 pb-3">

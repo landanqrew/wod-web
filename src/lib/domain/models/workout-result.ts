@@ -15,6 +15,8 @@ export interface WorkoutResult {
   sourceWorkoutId?: string;
   /** Class context snapshotted when a Class result is logged. */
   classSessionId?: string;
+  /** Shared by the results of one solo session's Segments. */
+  sessionGroupId?: string;
   /** When the workout was performed (ISO date string) */
   performedAt: string;
   /** The score type that was used */

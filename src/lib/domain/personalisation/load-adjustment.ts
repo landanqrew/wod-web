@@ -1,6 +1,7 @@
 import type { MovementPrescription } from "../models/workout";
 import type { WorkoutResult } from "../models/workout-result";
 import { heaviestPerMovement } from "../tracking/movement-results";
+import { groupBySession } from "../tracking/sessions";
 
 export const DEFAULT_LOAD_ADJUSTMENT_REVIEW_SESSIONS = 5;
 
@@ -54,7 +55,7 @@ export function loadAdjustmentReview(
   if (policy.requiredCleanSessions < 1) {
     throw new Error("Review run must include at least one session");
   }
-  const appearances = [...results]
+  const sinceCreated = [...results]
     .filter(
       ({ performedAt }) =>
         new Date(performedAt).getTime() >= new Date(policy.createdAt).getTime(),
@@ -63,23 +64,23 @@ export function loadAdjustmentReview(
       (left, right) =>
         new Date(right.performedAt).getTime() -
         new Date(left.performedAt).getTime(),
+    );
+  const sessions = groupBySession(sinceCreated)
+    .map((session) =>
+      session.flatMap((result) =>
+        heaviestPerMovement(result).filter(
+          ({ movementId }) => movementId === policy.movementId,
+        ),
+      ),
     )
-    .flatMap((result) => {
-      const movement = heaviestPerMovement(result).find(
-        ({ movementId }) => movementId === policy.movementId,
-      );
-      return movement ? [movement] : [];
-    });
+    .filter((session) => session.length > 0);
 
   let cleanSessionRun = 0;
-  for (const result of appearances) {
-    if (
-      !result.rx ||
-      result.load === undefined ||
-      result.load < policy.referenceLoad
-    ) {
-      break;
-    }
+  for (const session of sessions) {
+    const isClean = session.every(
+      ({ rx, load }) => rx && load !== undefined && load >= policy.referenceLoad,
+    );
+    if (!isClean) break;
     cleanSessionRun += 1;
   }
   return {

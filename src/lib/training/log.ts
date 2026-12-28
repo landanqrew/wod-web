@@ -19,9 +19,13 @@ import { learnLoadsFromResult } from "./strength";
 import type { Workout } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
 
-/** Persist a workout so results can reference it. Safe to call repeatedly. */
+/**
+ * Persist a workout so results can reference it. Safe to call repeatedly.
+ * Benchmarks are shared by everyone, so an athlete's workout is never stored as one.
+ */
 export async function upsertWorkout(workout: Workout, athleteId: string | null): Promise<string> {
-  await db.insert(workouts).values(workoutToRow(workout, athleteId)).onConflictDoNothing({ target: workouts.id });
+  const stored = { ...workout, isBenchmark: workout.isBenchmark && athleteId === null };
+  await db.insert(workouts).values(workoutToRow(stored, athleteId)).onConflictDoNothing({ target: workouts.id });
   return workout.id;
 }
 
@@ -49,6 +53,7 @@ export async function logResultForAthlete(
     id: newId("res"),
     athleteId,
     workoutId: input.workoutId,
+    sessionGroupId: input.sessionGroupId,
     performedAt: new Date(input.performedAt).toISOString(),
     scoreType: input.scoreType as WorkoutResult["scoreType"],
     timeSeconds: input.timeSeconds,
@@ -101,7 +106,7 @@ export async function deleteResultForAthlete(athleteId: string, resultId: string
   });
 }
 
-/** Log exactly the Assigned Workout owned by this athlete's Class Reservation. */
+/** Log exactly the Assigned Workout, for one Segment, owned by this athlete's Class Reservation. */
 export async function logAssignedWorkoutResultForAthlete(
   classSessionId: string,
   athleteId: string,
@@ -131,8 +136,20 @@ export async function logAssignedWorkoutResultForAthlete(
       })
       .from(reservations)
       .innerJoin(assignedWorkouts, eq(assignedWorkouts.reservationId, reservations.id))
-      .leftJoin(programmedWorkouts, eq(programmedWorkouts.classSessionId, reservations.classSessionId))
-      .where(and(eq(reservations.classSessionId, classSessionId), eq(reservations.athleteId, athleteId)))
+      .leftJoin(
+        programmedWorkouts,
+        and(
+          eq(programmedWorkouts.classSessionId, reservations.classSessionId),
+          eq(programmedWorkouts.segmentIndex, assignedWorkouts.segmentIndex),
+        ),
+      )
+      .where(
+        and(
+          eq(reservations.classSessionId, classSessionId),
+          eq(reservations.athleteId, athleteId),
+          eq(assignedWorkouts.id, input.assignedWorkoutId),
+        ),
+      )
       .limit(1)
       .for("update", { of: [reservations, assignedWorkouts] });
     if (!context) throw new Error("Assigned Workout not found");

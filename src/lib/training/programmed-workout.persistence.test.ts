@@ -7,7 +7,7 @@ import {
   getClassSessionsForGym,
   getUpcomingClassSessionsForAthlete,
 } from "../data/gym-class";
-import { getProgrammedWorkoutForSession } from "../data/programmed-workout";
+import { getProgrammedWorkoutForSession, programmedWorkoutId } from "../../../test/first-segment";
 import { Equipment, EQUIPMENT_PRESETS } from "../domain/models/equipment";
 import { MembershipRole } from "../domain/models/gym";
 import { Muscle } from "../domain/models/body";
@@ -153,7 +153,7 @@ describe("Programmed Workouts", () => {
 
     await upsertWorkout(
       { ...manualWorkout, id: sourceWorkoutId, isBenchmark: true },
-      ownerAthleteId,
+      null,
     );
     const programmed = await programGymDay(
       gymId,
@@ -230,6 +230,7 @@ describe("Programmed Workouts", () => {
     await updateProgrammedWorkoutForSession(
       sessions[0].id,
       coachAthleteId,
+      await programmedWorkoutId(sessions[0].id),
       edited,
     );
     await expect(
@@ -251,6 +252,7 @@ describe("Programmed Workouts", () => {
       updateProgrammedWorkoutForSession(
         sessions[0].id,
         memberAthleteId,
+        await programmedWorkoutId(sessions[0].id),
         manualWorkout,
       ),
     ).rejects.toThrow("Class Session not found");
@@ -576,6 +578,7 @@ describe("Programmed Workouts", () => {
       updateProgrammedWorkoutForSession(
         stationSession.id,
         coachAthleteId,
+        await programmedWorkoutId(stationSession.id),
         stationWorkout,
       ),
     ).resolves.toMatchObject({ stationWarnings: [] });
