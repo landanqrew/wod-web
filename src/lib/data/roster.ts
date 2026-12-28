@@ -27,18 +27,16 @@ export async function getClassSessionRosterInSnapshot(
   classSessionId: string,
   requestingAthleteId: string,
 ): Promise<ClassSessionRoster> {
-  // One snapshot keeps the Programmed Workout and every reconciled Assigned
+  // One snapshot keeps each Programmed Workout and every reconciled Assigned
   // Workout from opposite sides of a reprogram commit.
   const snapshotRows = await tx
     .select({
       gymId: gymClasses.gymId,
       localDate: classSessions.localDate,
       requestingRole: memberships.role,
-      programmedWorkout: programmedWorkouts.workout,
       athleteId: athletes.id,
       athleteName: athletes.name,
       sex: athletes.sex,
-      assigned: assignedWorkouts,
     })
     .from(classSessions)
     .innerJoin(gymClasses, eq(gymClasses.id, classSessions.classId))
@@ -46,10 +44,8 @@ export async function getClassSessionRosterInSnapshot(
       memberships,
       and(eq(memberships.gymId, gymClasses.gymId), eq(memberships.athleteId, requestingAthleteId)),
     )
-    .leftJoin(programmedWorkouts, eq(programmedWorkouts.classSessionId, classSessions.id))
     .leftJoin(reservations, eq(reservations.classSessionId, classSessions.id))
     .leftJoin(athletes, eq(athletes.id, reservations.athleteId))
-    .leftJoin(assignedWorkouts, eq(assignedWorkouts.reservationId, reservations.id))
     .where(eq(classSessions.id, classSessionId))
     .orderBy(asc(athletes.name), asc(athletes.id));
   const session = snapshotRows[0];
@@ -57,7 +53,20 @@ export async function getClassSessionRosterInSnapshot(
     throw new Error("Gym not found");
   }
 
-  const programmedWorkout = session.programmedWorkout ? hydrateWorkout(session.programmedWorkout) : null;
+  const programmedRows = await tx
+    .select({ segmentIndex: programmedWorkouts.segmentIndex, workout: programmedWorkouts.workout })
+    .from(programmedWorkouts)
+    .where(eq(programmedWorkouts.classSessionId, classSessionId))
+    .orderBy(asc(programmedWorkouts.segmentIndex));
+  const programmedSegments = programmedRows.map((row) => ({
+    ...row,
+    workout: hydrateWorkout(row.workout),
+  }));
+  const assignedRows = await tx
+    .select({ athleteId: reservations.athleteId, assigned: assignedWorkouts })
+    .from(assignedWorkouts)
+    .innerJoin(reservations, eq(reservations.id, assignedWorkouts.reservationId))
+    .where(eq(reservations.classSessionId, classSessionId));
   const reservationRows = snapshotRows.filter(
     (row): row is typeof row & { athleteId: string; athleteName: string } =>
       row.athleteId !== null && row.athleteName !== null,
@@ -78,30 +87,39 @@ export async function getClassSessionRosterInSnapshot(
           );
 
   const rosterAthletes = reservationRows.map((row) => {
-    const assignedWorkout: AssignedWorkout | null = row.assigned
-      ? {
-          ...row.assigned,
-          workout: hydrateWorkout(row.assigned.workout),
-        }
-      : null;
-    const diffs =
-      programmedWorkout && assignedWorkout
-        ? diffAssignedWorkout(programmedWorkout, assignedWorkout, row.sex as Sex)
-        : [];
+    const segments = programmedSegments.map((programmed) => {
+      const match = assignedRows.find(
+        ({ athleteId, assigned }) =>
+          athleteId === row.athleteId && assigned.segmentIndex === programmed.segmentIndex,
+      )?.assigned;
+      const assignedWorkout: AssignedWorkout | null = match
+        ? { ...match, workout: hydrateWorkout(match.workout) }
+        : null;
+      return {
+        assignedWorkout,
+        diffs: assignedWorkout
+          ? diffAssignedWorkout(programmed.workout, assignedWorkout, row.sex as Sex)
+          : [],
+      };
+    });
     return {
       athleteId: row.athleteId,
       athleteName: row.athleteName,
-      assignedWorkout,
-      diffs,
+      segments,
       activeImpediments: impedimentRows.filter(({ athleteId }) => athleteId === row.athleteId).map(rowToImpediment),
     };
   });
 
   return {
     classSessionId,
-    programmedWorkout,
+    programmedWorkouts: programmedSegments.map(({ workout }) => workout),
     athletes: rosterAthletes,
-    scalingPatterns: summariseScalingPatterns(rosterAthletes),
+    scalingPatterns: summariseScalingPatterns(
+      rosterAthletes.map(({ athleteId, segments }) => ({
+        athleteId,
+        diffs: segments.flatMap(({ diffs }) => diffs),
+      })),
+    ),
   };
 }
 

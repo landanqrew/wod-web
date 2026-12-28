@@ -259,6 +259,8 @@ export const programmedWorkouts = pgTable(
     classSessionId: text("class_session_id")
       .notNull()
       .references(() => classSessions.id, { onDelete: "cascade" }),
+    /** Position among the Class Session's Segments, from 0 (ADR-0015). */
+    segmentIndex: integer("segment_index").notNull().default(0),
     workout: jsonb("workout").$type<Workout>().notNull(),
     sourceWorkoutId: text("source_workout_id").references(() => workouts.id, {
       onDelete: "set null",
@@ -271,7 +273,7 @@ export const programmedWorkouts = pgTable(
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("programmed_workouts_session_idx").on(t.classSessionId),
+    uniqueIndex("programmed_workouts_session_segment_idx").on(t.classSessionId, t.segmentIndex),
     index("programmed_workouts_source_idx").on(t.sourceWorkoutId),
   ],
 );
@@ -304,6 +306,8 @@ export const assignedWorkouts = pgTable(
     reservationId: text("reservation_id")
       .notNull()
       .references(() => reservations.id, { onDelete: "cascade" }),
+    /** The Programmed Workout this personalises, by position. */
+    segmentIndex: integer("segment_index").notNull().default(0),
     workout: jsonb("workout").$type<Workout>().notNull(),
     provenance: jsonb("provenance")
       .$type<AssignedMovementProvenance[]>()
@@ -312,7 +316,9 @@ export const assignedWorkouts = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("assigned_workouts_reservation_idx").on(t.reservationId)],
+  (t) => [
+    uniqueIndex("assigned_workouts_reservation_segment_idx").on(t.reservationId, t.segmentIndex),
+  ],
 );
 
 export const loadAdjustments = pgTable(
@@ -360,6 +366,8 @@ export const workoutResults = pgTable(
     ),
     sourceWorkoutId: text("source_workout_id"),
     classSessionId: text("class_session_id"),
+    /** Shared by the results of one solo session's Segments. */
+    sessionGroupId: text("session_group_id"),
     performedAt: timestamp("performed_at", { withTimezone: true }).notNull(),
     scoreType: text("score_type").notNull(),
     timeSeconds: integer("time_seconds"),

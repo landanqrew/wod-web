@@ -1,5 +1,5 @@
 {
-  "id": "5fefdc82-0a69-4225-bb6f-c1008912ac8f",
+  "id": "4c485f9e-c2c9-43a2-9342-a672315c3d81",
   "prevId": "01329840-4e3e-4fa6-88f1-7670c6627ebc",
   "version": "7",
   "dialect": "postgresql",
@@ -127,6 +127,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "segment_index": {
+          "name": "segment_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "workout": {
           "name": "workout",
           "type": "jsonb",
@@ -161,11 +168,17 @@
         }
       },
       "indexes": {
-        "assigned_workouts_reservation_idx": {
-          "name": "assigned_workouts_reservation_idx",
+        "assigned_workouts_reservation_segment_idx": {
+          "name": "assigned_workouts_reservation_segment_idx",
           "columns": [
             {
               "expression": "reservation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_index",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1314,6 +1327,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "segment_index": {
+          "name": "segment_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "workout": {
           "name": "workout",
           "type": "jsonb",
@@ -1348,11 +1368,17 @@
         }
       },
       "indexes": {
-        "programmed_workouts_session_idx": {
-          "name": "programmed_workouts_session_idx",
+        "programmed_workouts_session_segment_idx": {
+          "name": "programmed_workouts_session_segment_idx",
           "columns": [
             {
               "expression": "class_session_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "segment_index",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1863,6 +1889,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "session_group_id": {
+          "name": "session_group_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "performed_at": {
           "name": "performed_at",
           "type": "timestamp with time zone",
@@ -1948,18 +1980,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "load_feedback": {
-          "name": "load_feedback",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_past_workout": {
-          "name": "is_past_workout",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
         },
         "notes": {
           "name": "notes",

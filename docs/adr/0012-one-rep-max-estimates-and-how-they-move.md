@@ -57,7 +57,11 @@ result behind it.
 `feedback` records from before results kept their feedback have no result to
 follow, so they stay as they are. Replaying an older result uses today's bodyweight
 and experience; an estimate that already beat the athlete's standards is not judged
-against them again.
+against them again, and feedback given on top of them keeps its value.
+
+Date order cuts both ways. Backfilling a light old set of a lift with no record of
+its own can lower its loads: at that date nothing beat it, and a lift's own record
+outranks a later key lift's ratio. Logging the two in order gives the same answer.
 
 Ratios and standards are rough population averages. They only have to beat a
 single Rx weight for everyone, and the first logged session or feedback tap

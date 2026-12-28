@@ -124,7 +124,7 @@ export function epleyOneRepMax(load: number, reps: number): number | undefined {
   if (!(load > 0) || !Number.isInteger(reps) || reps < 1 || reps > 10) {
     return undefined;
   }
-  if (reps === 1) return load;
+  if (reps === 1) return Math.round(load);
   return Math.round(load * (1 + reps / 30));
 }
 

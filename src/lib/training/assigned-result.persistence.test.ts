@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool } from "../db";
 import { athletes, classSessions, gyms, users } from "../db/schema";
-import { getAssignedWorkoutForAthlete } from "../data/assigned-workout";
+import { assignedWorkoutId, getAssignedWorkoutForAthlete, programmedWorkoutId } from "../../../test/first-segment";
 import { getClassSessionsForGym, getUpcomingClassSessionsForAthlete } from "../data/gym-class";
 import {
   getClassSessionResultContext,
@@ -104,6 +104,7 @@ describe("Assigned Workout result ledger", () => {
 
     await expect(
       logAssignedWorkoutResultForAthlete(sessions[0].id, ownerAthleteId, {
+        assignedWorkoutId: await assignedWorkoutId(sessions[0].id, ownerAthleteId),
         performedAt: "2027-06-07T12:00:00Z",
         scoreType: ScoreType.Load,
         rx: true,
@@ -115,6 +116,7 @@ describe("Assigned Workout result ledger", () => {
       sessions[0].id,
       memberAthleteId,
       {
+        assignedWorkoutId: await assignedWorkoutId(sessions[0].id, memberAthleteId),
         performedAt: "2027-06-07T12:00:00Z",
         scoreType: ScoreType.Load,
         peakLoad: 155,
@@ -146,6 +148,7 @@ describe("Assigned Workout result ledger", () => {
         sessions[0].id,
         memberAthleteId,
         {
+          assignedWorkoutId: await assignedWorkoutId(sessions[0].id, memberAthleteId),
           performedAt: "2027-06-07T12:05:00Z",
           scoreType: ScoreType.Load,
           peakLoad: 160,
@@ -157,11 +160,12 @@ describe("Assigned Workout result ledger", () => {
     ).rejects.toThrow();
     await expect(
       overrideAssignedWorkoutForAthlete(sessions[0].id, memberAthleteId, {
+        assignedWorkoutId: await assignedWorkoutId(sessions[0].id, memberAthleteId),
         movementIndex: 0,
         load: 145,
       })
     ).rejects.toThrow("cannot be edited");
-    await updateProgrammedWorkoutForSession(sessions[0].id, ownerAthleteId, {
+    await updateProgrammedWorkoutForSession(sessions[0].id, ownerAthleteId, await programmedWorkoutId(sessions[0].id), {
       ...workout,
       name: "Coach changed this later",
       movements: [
@@ -180,6 +184,7 @@ describe("Assigned Workout result ledger", () => {
         sessions[1].id,
         memberAthleteId,
         {
+          assignedWorkoutId: await assignedWorkoutId(sessions[1].id, memberAthleteId),
           performedAt: "2027-06-16T12:00:00Z",
           scoreType: ScoreType.Load,
           peakLoad: 155,
@@ -222,6 +227,7 @@ describe("Assigned Workout result ledger", () => {
       sessions[1].id,
       memberAthleteId,
       {
+        assignedWorkoutId: await assignedWorkoutId(sessions[1].id, memberAthleteId),
         performedAt: "2027-06-14T12:00:00Z",
         scoreType: ScoreType.Load,
         peakLoad: 155,

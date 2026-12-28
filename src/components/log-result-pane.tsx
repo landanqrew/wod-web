@@ -5,41 +5,26 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { SidePane } from "@/components/ui/side-pane";
 import { Button } from "@/components/ui/button";
-import { FieldRow, Input, Label, Textarea } from "@/components/ui/field";
-import {
-  announceResult,
-  RpePicker,
-  RxFields,
-  scoreEntry,
-  scoreFields,
-  ScoreInputs,
-} from "@/components/log-fields";
+import { FieldRow, Label, Textarea, Toggle } from "@/components/ui/field";
+import { announceResult, RpePicker, RxFields, scoreFields, ScoreInputs } from "@/components/log-fields";
 import { CardioEntryFields } from "@/components/cardio-fields";
 import { MovementLinesEditor } from "@/components/movement-lines-editor";
-import {
-  logAssignedWorkoutResultAction,
-  logResultAction,
-  updateResultAction,
-} from "@/lib/actions/training";
+import { logAssignedWorkoutResultAction, logResultAction } from "@/lib/actions/training";
 import { ScoreType, WorkoutFormat, type Workout } from "@/lib/domain/models/workout";
-import type { WorkoutResult } from "@/lib/domain/models/workout-result";
 import { fillsWorkInterval } from "@/lib/domain/intervals";
 import { DifficultyTier } from "@/lib/domain/models/movement";
 import { getMovement } from "@/lib/domain/movements/library";
 import {
   impliedSets,
   LineError,
-  linesFromResults,
   linesFromWorkout,
   linesToResults,
 } from "@/lib/domain/tracking/movement-lines";
 import {
-  cardioEntryFromResult,
   cardioMovementResult,
   createCardioEntry,
   readCardioEntry,
 } from "@/lib/domain/tracking/cardio-entry";
-import { localDateOf, onLocalDate } from "@/lib/performed-at";
 import { cn } from "@/lib/utils";
 import type { LoadFeedback } from "@/lib/domain/strength/one-rep-max";
 
@@ -49,129 +34,159 @@ const FEEDBACK_OPTIONS: { value: LoadFeedback; label: string }[] = [
   { value: "too_heavy", label: "Too heavy" },
 ];
 
-type Props = {
-  open: boolean;
-  onClose: () => void;
+/** A Segment that can still be logged, or already has been. */
+export type LoggableSegment = {
+  /** Stays the same while the pane is open; in a class, the Assigned Workout's id. */
+  id: string;
   workout: Workout;
+  /** Where the result is filed when that isn't the workout shown, as for a scaled benchmark. */
+  resultWorkoutId?: string;
   /** Pass true when the workout isn't persisted yet (freshly generated). */
   persistWorkout?: boolean;
   scalingTier?: DifficultyTier;
-  classSessionId?: string;
-  /** The logged result to correct; without it the pane logs a new one. */
-  result?: WorkoutResult;
+  logged?: boolean;
 };
 
+type Props = {
+  /** Positions of the Segments to start with switched on; null keeps the pane closed. */
+  selection: number[] | null;
+  onClose: () => void;
+  /** The session's Segments in order; a lone workout is a session of one. */
+  segments: LoggableSegment[];
+  onLogged?: (index: number) => void;
+  /** Ties a solo session's results together. */
+  sessionGroupId?: string;
+  classSessionId?: string;
+};
+
+export type LogForm = {
+  rx: boolean;
+  tier: DifficultyTier;
+  rpe: number | undefined;
+  notes: string;
+  score: Record<string, string>;
+  lines: ReturnType<typeof linesFromWorkout>;
+  cardioEntry: ReturnType<typeof createCardioEntry>;
+  feedback: Record<string, LoadFeedback>;
+  /** True when blank sets must stay blank instead of standing for every round. */
+  keepBlankSets?: boolean;
+};
+
+type FormEntry = { id: string; workout: Workout; form: LogForm };
+
+function newEntry({ id, workout, scalingTier }: LoggableSegment): FormEntry {
+  return {
+    id,
+    workout,
+    form: {
+      rx: (scalingTier ?? DifficultyTier.Rx) === DifficultyTier.Rx,
+      tier: scalingTier ?? DifficultyTier.Rx,
+      rpe: undefined,
+      notes: "",
+      score: {},
+      lines: linesFromWorkout(workout),
+      cardioEntry: cardioEntryFor(workout),
+      feedback: {},
+    },
+  };
+}
+
+/** Keep what was typed through a refresh, which delivers equal workouts as new objects. */
+function carryEntry(entries: FormEntry[], segment: LoggableSegment): FormEntry {
+  const current = entries.find(({ id }) => id === segment.id);
+  return current && JSON.stringify(current.workout) === JSON.stringify(segment.workout)
+    ? { ...current, workout: segment.workout }
+    : newEntry(segment);
+}
+
+/** Logs a session's Segments from one screen, as one result each. */
 export function LogResultPane({
-  open,
+  selection,
   onClose,
-  workout,
-  persistWorkout,
-  scalingTier,
+  segments,
+  onLogged,
+  sessionGroupId,
   classSessionId,
-  result,
 }: Props) {
   const router = useRouter();
   const [pending, setPending] = React.useState(false);
-  const [rx, setRx] = React.useState(result?.rx ?? true);
-  const [tier, setTier] = React.useState<DifficultyTier>(
-    (result?.scalingTier as DifficultyTier | undefined) ?? scalingTier ?? DifficultyTier.Rx,
-  );
-  const [rpe, setRpe] = React.useState(result?.rpe);
-  const [notes, setNotes] = React.useState(result?.notes ?? "");
-  const [date, setDate] = React.useState(() => localDateOf(result?.performedAt));
-  const [score, setScore] = React.useState<Record<string, string>>(() =>
-    result ? scoreEntry(result) : {},
-  );
-  const [lines, setLines] = React.useState(() =>
-    result ? linesFromResults(result.movementResults, loggedImpliedSets(workout, result)) : linesFromWorkout(workout),
-  );
-  const [cardioEntry, setCardioEntry] = React.useState(() =>
-    result ? cardioEntryFromResult(cardioMovementOf(workout, result), result) : cardioEntryFor(workout),
-  );
-  const [feedback, setFeedback] = React.useState<Record<string, LoadFeedback>>(() =>
-    Object.fromEntries((result?.loadFeedback ?? []).map((entry) => [entry.movementId, entry.feedback])),
-  );
+  const [entries, setEntries] = React.useState<FormEntry[]>(() => segments.map(newEntry));
+  const [openedFor, setOpenedFor] = React.useState(selection);
+  const [included, setIncluded] = React.useState<ReadonlySet<number>>(new Set(selection));
+  // Saved since the pane opened, before the page behind it has caught up.
+  const [justSaved, setJustSaved] = React.useState<ReadonlySet<number>>(new Set());
 
-  // The pane stays mounted while the workout behind it is regenerated or edited.
-  const [linesFor, setLinesFor] = React.useState(workout);
-  if (!result && linesFor !== workout) {
-    setLinesFor(workout);
-    setLines(linesFromWorkout(workout));
-    setCardioEntry(cardioEntryFor(workout));
-    setFeedback({});
+  // The pane stays mounted while the workouts behind it are regenerated or edited.
+  if (
+    entries.length !== segments.length ||
+    entries.some(
+      ({ id, workout }, index) => id !== segments[index].id || workout !== segments[index].workout,
+    )
+  ) {
+    setEntries(segments.map((segment) => carryEntry(entries, segment)));
+  }
+  if (openedFor !== selection) {
+    setOpenedFor(selection);
+    setIncluded(new Set(selection));
+    setJustSaved(new Set());
   }
 
-  const isCardio = workout.format === WorkoutFormat.Cardio;
-  const cardioMovementId = cardioMovementOf(workout, result);
-  const scored = scoreFields(workout.scoreType, score);
-  const setsWhenBlank =
-    result && !loggedImpliedSets(workout, result)
-      ? undefined
-      : impliedSets(workout.format, {
-          rounds: workout.rounds,
-          roundsCompleted: scored.roundsCompleted,
-        });
-  /** Past strength work is scored from its heaviest line, so there is no score to ask for. */
-  const isScoredFromLines = result?.isPastWorkout === true && workout.scoreType === ScoreType.Load;
-  const asksForFeedback = !result || result.loadFeedback !== undefined;
+  const isMulti = segments.length > 1;
+  const loggable = segments.flatMap((segment, index) =>
+    segment.logged || justSaved.has(index) || !entries[index] ? [] : [index],
+  );
+  const chosen = loggable.filter((index) => included.has(index));
 
-  const heartRateZone = (result ? result.movementResults : workout.movements)[0]?.heartRateZone;
+  function updateForm(index: number, patch: Partial<LogForm>) {
+    setEntries((prev) =>
+      prev.map((entry, i) =>
+        i === index ? { ...entry, form: { ...entry.form, ...patch } } : entry,
+      ),
+    );
+  }
 
-  const setScoreField = (key: string, value: string) => setScore((prev) => ({ ...prev, [key]: value }));
+  function toggle(index: number, on: boolean) {
+    setIncluded((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(index);
+      else next.delete(index);
+      return next;
+    });
+  }
+
+  function close() {
+    onClose();
+    if (justSaved.size > 0) router.refresh();
+  }
 
   async function save() {
-    if (result && !date) {
-      toast.error("Pick the date you did this");
-      return;
-    }
     setPending(true);
     try {
-      if (score.time?.trim() && workout.scoreType === ScoreType.Time && scored.timeSeconds === undefined) {
-        throw new LineError("Enter your time as mm:ss");
+      // Read every form first, so a typo in one Segment saves none of them.
+      const inputs = chosen.map((index) => ({
+        index,
+        input: resultInput(entries[index].workout, entries[index].form),
+      }));
+      for (const { index, input } of inputs) {
+        const { id, workout, resultWorkoutId, persistWorkout } = segments[index];
+        const performedAt = new Date().toISOString();
+        const { prs } = classSessionId
+          ? await logAssignedWorkoutResultAction(classSessionId, {
+              ...input,
+              performedAt,
+              assignedWorkoutId: id,
+            })
+          : await logResultAction({
+              ...input,
+              performedAt,
+              workoutId: resultWorkoutId ?? workout.id,
+              workout: persistWorkout ? stripWorkout(workout) : undefined,
+              sessionGroupId,
+            });
+        setJustSaved((prev) => new Set(prev).add(index));
+        onLogged?.(index);
+        announceResult(prs, workout.name);
       }
-      if (result?.isPastWorkout && !isCardio && lines.length === 0) {
-        throw new LineError("Keep at least one movement");
-      }
-      const cardioScore = isCardio ? readCardioEntry(cardioEntry) : undefined;
-      const movementResults = cardioScore
-        ? [cardioMovementResult(cardioMovementId, cardioScore, heartRateZone)]
-        : linesToResults(lines, rx, setsWhenBlank);
-      const entered = {
-        ...scored,
-        ...cardioScore,
-        rpe,
-        rx: isCardio || rx,
-        scalingTier: isCardio || rx ? undefined : tier,
-        movementResults,
-        loadFeedback: asksForFeedback
-          ? Object.entries(feedback)
-              .filter(([movementId]) => movementResults.some((line) => line.movementId === movementId))
-              .map(([movementId, value]) => ({ movementId, feedback: value }))
-          : undefined,
-        notes: notes || undefined,
-      };
-      if (result) {
-        const { prs } = await updateResultAction(result.id, {
-          ...entered,
-          performedAt: onLocalDate(result.performedAt, date),
-        });
-        announceResult(prs, workout.name, "Result updated");
-        onClose();
-        router.refresh();
-        return;
-      }
-      const input = {
-        ...entered,
-        workout: persistWorkout ? stripWorkout(workout) : undefined,
-        workoutId: workout.id,
-        performedAt: new Date().toISOString(),
-        scoreType: workout.scoreType,
-      };
-      const { prs } = classSessionId
-        ? await logAssignedWorkoutResultAction(classSessionId, input)
-        : await logResultAction(input);
-
-      announceResult(prs, workout.name);
       onClose();
       router.refresh();
     } catch (error) {
@@ -181,128 +196,197 @@ export function LogResultPane({
     }
   }
 
+  const only = segments[loggable[0]]?.workout ?? segments[0]?.workout;
   return (
     <SidePane
-      open={open}
-      onClose={onClose}
-      title={`${result ? "Edit" : "Log"} — ${workout.name}`}
-      subtitle={(result ? new Date(result.performedAt) : new Date()).toLocaleDateString("en-US", {
+      open={selection !== null}
+      onClose={close}
+      title={isMulti ? "Log session" : `Log — ${only?.name}`}
+      subtitle={new Date().toLocaleDateString("en-US", {
         weekday: "long",
         month: "short",
         day: "numeric",
       })}
       footer={
         <>
-          <Button onClick={onClose} disabled={pending}>
+          <Button onClick={close} disabled={pending}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={save} disabled={pending}>
-            {pending ? "Saving…" : result ? "Save changes" : "Save result"}
+          <Button variant="primary" onClick={save} disabled={pending || chosen.length === 0}>
+            {pending ? "Saving…" : chosen.length > 1 ? `Save ${chosen.length} results` : "Save result"}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
-        {result ? (
-          <FieldRow label="Date">
-            <Input
-              aria-label="Date"
-              type="date"
-              max={localDateOf()}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
+        {loggable.map((index) => {
+          const { workout, form } = entries[index];
+          const fields = included.has(index) ? (
+            <SegmentLogFields
+              workout={workout}
+              form={form}
+              onChange={(patch) => updateForm(index, patch)}
+              autoFocus={index === chosen[0]}
             />
-          </FieldRow>
-        ) : null}
-
-        {isCardio ? (
-          <CardioEntryFields
-            movementId={cardioMovementId}
-            entry={cardioEntry}
-            onChange={setCardioEntry}
-          />
-        ) : isScoredFromLines ? null : (
-          <ScoreInputs
-            scoreType={workout.scoreType}
-            score={score}
-            onChange={setScoreField}
-            autoFocus={!result}
-          />
-        )}
-
-        <RpePicker value={rpe} onChange={setRpe} />
-        {isCardio ? null : (
-          <RxFields rx={rx} onRxChange={setRx} tier={tier} onTierChange={setTier} />
-        )}
-
-        {!isCardio && lines.length + workout.movements.length > 0 ? (
-          <div className="flex flex-col gap-2">
-            <Label>What you did</Label>
-            <MovementLinesEditor
-              lines={lines}
-              onChange={setLines}
-              impliedSets={setsWhenBlank}
-              renderExtra={(movementId) => {
-                const movement = getMovement(movementId);
-                if (!asksForFeedback || movement?.loadType !== "weighted") return null;
-                return (
-                  <div className="flex gap-1" role="group" aria-label={`How did the ${movement.name} load feel?`}>
-                    {FEEDBACK_OPTIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        aria-pressed={feedback[movementId] === option.value}
-                        onClick={() =>
-                          setFeedback((prev) => {
-                            const next = { ...prev };
-                            if (next[movementId] === option.value) delete next[movementId];
-                            else next[movementId] = option.value;
-                            return next;
-                          })
-                        }
-                        className={cn(
-                          "cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] transition max-md:px-3.5 max-md:py-2 max-md:text-[13px]",
-                          feedback[movementId] === option.value
-                            ? "border-primary/50 bg-primary font-semibold text-on-primary"
-                            : "border-border-hi text-muted-fg hover:bg-muted hover:text-ink",
-                        )}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                );
-              }}
-            />
-          </div>
-        ) : null}
-
-        <FieldRow label="Notes">
-          <Textarea
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={
-              workout.movements.some((line) => fillsWorkInterval(workout, line))
-                ? "Pace, heart rate, how well did the rounds hold up?"
-                : "How did it feel? Anything you'd change?"
-            }
-          />
-        </FieldRow>
+          ) : null;
+          if (!isMulti) return <React.Fragment key={index}>{fields}</React.Fragment>;
+          return (
+            <section key={index} className="flex flex-col gap-5 rounded-2xl border border-border p-3.5">
+              <Toggle
+                checked={included.has(index)}
+                onChange={(on) => toggle(index, on)}
+                label={workout.name}
+              />
+              {fields}
+            </section>
+          );
+        })}
       </div>
     </SidePane>
   );
 }
 
-/** Sets a blank field stood for when this was logged; undefined if any line had none. */
-function loggedImpliedSets(workout: Workout, { roundsCompleted, movementResults }: WorkoutResult) {
-  return movementResults.every(({ sets }) => sets !== undefined)
-    ? impliedSets(workout.format, { rounds: workout.rounds, roundsCompleted })
-    : undefined;
+function loggedSets(workout: Workout, form: LogForm) {
+  if (form.keepBlankSets) return undefined;
+  return impliedSets(workout.format, {
+    rounds: workout.rounds,
+    roundsCompleted: scoreFields(workout.scoreType, form.score).roundsCompleted,
+  });
 }
 
-function cardioMovementOf(workout: Workout, result?: WorkoutResult): string {
-  return (result?.movementResults[0] ?? workout.movements[0])?.movementId ?? "";
+/** Throws a LineError with a message fit for the athlete when a field can't be read. */
+export function resultInput(workout: Workout, form: LogForm) {
+  const { rx, tier, rpe, notes, feedback } = form;
+  const isCardio = workout.format === WorkoutFormat.Cardio;
+  const score = scoreFields(workout.scoreType, form.score);
+  if (workout.scoreType === ScoreType.Time && form.score.time?.trim() && score.timeSeconds === undefined) {
+    throw new LineError("Enter your time as mm:ss");
+  }
+  const cardioScore = isCardio ? readCardioEntry(form.cardioEntry) : undefined;
+  const movementResults = cardioScore
+    ? [
+        cardioMovementResult(
+          workout.movements[0]?.movementId ?? "",
+          cardioScore,
+          workout.movements[0]?.heartRateZone,
+        ),
+      ]
+    : linesToResults(form.lines, rx, loggedSets(workout, form));
+  return {
+    scoreType: workout.scoreType,
+    ...score,
+    ...cardioScore,
+    rpe,
+    rx: isCardio || rx,
+    scalingTier: isCardio || rx ? undefined : tier,
+    movementResults,
+    loadFeedback: Object.entries(feedback)
+      .filter(([movementId]) => movementResults.some((line) => line.movementId === movementId))
+      .map(([movementId, value]) => ({ movementId, feedback: value })),
+    notes: notes || undefined,
+  };
+}
+
+export function SegmentLogFields({
+  workout,
+  form,
+  onChange,
+  autoFocus,
+  asksForScore = true,
+  asksForFeedback = true,
+}: {
+  workout: Workout;
+  form: LogForm;
+  onChange: (patch: Partial<LogForm>) => void;
+  autoFocus: boolean;
+  asksForScore?: boolean;
+  asksForFeedback?: boolean;
+}) {
+  const isCardio = workout.format === WorkoutFormat.Cardio;
+
+  function toggleFeedback(movementId: string, value: LoadFeedback) {
+    const next = { ...form.feedback };
+    if (next[movementId] === value) delete next[movementId];
+    else next[movementId] = value;
+    onChange({ feedback: next });
+  }
+
+  return (
+    <>
+      {isCardio ? (
+        <CardioEntryFields
+          movementId={workout.movements[0]?.movementId ?? ""}
+          entry={form.cardioEntry}
+          onChange={(cardioEntry) => onChange({ cardioEntry })}
+        />
+      ) : !asksForScore ? null : (
+        <ScoreInputs
+          scoreType={workout.scoreType}
+          score={form.score}
+          onChange={(key, value) => onChange({ score: { ...form.score, [key]: value } })}
+          autoFocus={autoFocus}
+        />
+      )}
+
+      <RpePicker value={form.rpe} onChange={(rpe) => onChange({ rpe })} />
+      {isCardio ? null : (
+        <RxFields
+          rx={form.rx}
+          onRxChange={(rx) => onChange({ rx })}
+          tier={form.tier}
+          onTierChange={(tier) => onChange({ tier })}
+        />
+      )}
+
+      {!isCardio && workout.movements.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <Label>What you did</Label>
+          <MovementLinesEditor
+            lines={form.lines}
+            onChange={(lines) => onChange({ lines })}
+            impliedSets={loggedSets(workout, form)}
+            renderExtra={(movementId) => {
+              const movement = getMovement(movementId);
+              if (!asksForFeedback || movement?.loadType !== "weighted") return null;
+              return (
+                <div className="flex gap-1" role="group" aria-label={`How did the ${movement.name} load feel?`}>
+                  {FEEDBACK_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={form.feedback[movementId] === option.value}
+                      onClick={() => toggleFeedback(movementId, option.value)}
+                      className={cn(
+                        "cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] transition max-md:px-3.5 max-md:py-2 max-md:text-[13px]",
+                        form.feedback[movementId] === option.value
+                          ? "border-primary/50 bg-primary font-semibold text-on-primary"
+                          : "border-border-hi text-muted-fg hover:bg-muted hover:text-ink",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              );
+            }}
+          />
+        </div>
+      ) : null}
+
+      <FieldRow label="Notes">
+        <Textarea
+          rows={3}
+          value={form.notes}
+          onChange={(e) => onChange({ notes: e.target.value })}
+          placeholder={
+            workout.movements.some((line) => fillsWorkInterval(workout, line))
+              ? "Pace, heart rate, how well did the rounds hold up?"
+              : "How did it feel? Anything you'd change?"
+          }
+        />
+      </FieldRow>
+    </>
+  );
 }
 
 function cardioEntryFor({ movements: [prescription] }: Workout) {

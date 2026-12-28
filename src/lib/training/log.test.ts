@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool } from "@/lib/db";
 import { athletes, users } from "@/lib/db/schema";
-import { getPRs, getResults, getWorkoutsForResults } from "@/lib/data/training";
+import { getBenchmarkWorkouts, getPRs, getResults, getWorkoutsForResults } from "@/lib/data/training";
 import { logResultForAthlete, upsertWorkout } from "./log";
 import { newId } from "@/lib/ids";
 import { ScoreType, WorkoutFormat } from "@/lib/domain/models/workout";
@@ -121,6 +121,22 @@ describe("log flow against Postgres", () => {
 
     const prs = await getPRs(athleteId);
     expect(prs.some((p) => p.value === 11003)).toBe(true);
+  });
+
+  it("never adds an athlete's workout to the shared benchmarks", async () => {
+    const id = newId("wod");
+    await upsertWorkout(
+      {
+        id,
+        name: "Fran (Intermediate)",
+        format: WorkoutFormat.ForTime,
+        movements: [{ movementId: "thruster", reps: 21, load: 65 }],
+        scoreType: ScoreType.Time,
+        isBenchmark: true,
+      },
+      athleteId,
+    );
+    expect((await getBenchmarkWorkouts()).map((workout) => workout.id)).not.toContain(id);
   });
 
   it("rejects a result whose workout does not exist", async () => {

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, pool } from "../db";
 import { athletes, gyms, loadAdjustments, users } from "../db/schema";
-import { getAssignedWorkoutForAthlete } from "../data/assigned-workout";
+import { assignedWorkoutId, getAssignedWorkoutForAthlete, programmedWorkoutId } from "../../../test/first-segment";
 import { getClassSessionsForGym } from "../data/gym-class";
 import { Sex } from "../domain/models/athlete";
 import { Equipment } from "../domain/models/equipment";
@@ -119,7 +119,7 @@ describe("Load Adjustment lifecycle", () => {
     const offer = await overrideAssignedWorkoutForAthlete(
       sessions[0].id,
       memberAthleteId,
-      { movementIndex: 0, load: 67 },
+      { assignedWorkoutId: await assignedWorkoutId(sessions[0].id, memberAthleteId), movementIndex: 0, load: 67 },
     );
     expect(offer).toMatchObject({
       movementId: "thruster",
@@ -127,6 +127,7 @@ describe("Load Adjustment lifecycle", () => {
     });
     await expect(
       overrideAssignedWorkoutForAthlete(sessions[2].id, memberAthleteId, {
+        assignedWorkoutId: await assignedWorkoutId(sessions[2].id, memberAthleteId),
         movementIndex: 0,
         load: 0,
       }),
@@ -142,6 +143,7 @@ describe("Load Adjustment lifecycle", () => {
     await expect(
       promoteLoadAdjustmentForAthlete(memberAthleteId, {
         classSessionId: sessions[0].id,
+        assignedWorkoutId: await assignedWorkoutId(sessions[0].id, memberAthleteId),
         movementIndex: 0,
         reason: "injury",
       }),
@@ -149,6 +151,7 @@ describe("Load Adjustment lifecycle", () => {
 
     const promoted = await promoteLoadAdjustmentForAthlete(memberAthleteId, {
       classSessionId: sessions[0].id,
+      assignedWorkoutId: await assignedWorkoutId(sessions[0].id, memberAthleteId),
       movementIndex: 0,
       reason: "capability",
       reviewAfterSessions: 5,
@@ -172,6 +175,7 @@ describe("Load Adjustment lifecycle", () => {
     await updateProgrammedWorkoutForSession(
       sessions[1].id,
       ownerAthleteId,
+      await programmedWorkoutId(sessions[1].id),
       workout(65),
     );
     assigned = await getAssignedWorkoutForAthlete(sessions[1].id, memberAthleteId);
@@ -183,6 +187,7 @@ describe("Load Adjustment lifecycle", () => {
     await updateProgrammedWorkoutForSession(
       sessions[1].id,
       ownerAthleteId,
+      await programmedWorkoutId(sessions[1].id),
       workout(135),
     );
     assigned = await getAssignedWorkoutForAthlete(sessions[1].id, memberAthleteId);
@@ -243,6 +248,7 @@ describe("Load Adjustment lifecycle", () => {
     await athleteIsLocked;
     const concurrentPromotion = promoteLoadAdjustmentForAthlete(memberAthleteId, {
       classSessionId: sessions[0].id,
+      assignedWorkoutId: await assignedWorkoutId(sessions[0].id, memberAthleteId),
       movementIndex: 0,
       reason: "capability",
     });

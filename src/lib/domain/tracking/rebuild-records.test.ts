@@ -22,14 +22,14 @@ function lift(on: number, movementId: string, load: number, reps = 5, extra: Par
 
 function replay(
   results: WorkoutResult[],
-  { fixed = [] as OneRepMaxRecord[], movementId = "bench_press", athlete = {}, already = false } = {},
+  { fixed = [] as OneRepMaxRecord[], movementId = "bench_press", athlete = {}, stored = undefined as number | undefined } = {},
 ) {
   return rebuildOneRepMaxes({
     results,
     fixed,
     athlete: { sex: Sex.Male, ...athlete },
     movementIds: new Set(liftsEstimatedFrom(movementId)),
-    alreadyEstimated: () => already,
+    storedValue: () => stored,
   });
 }
 
@@ -113,10 +113,36 @@ describe("rebuildOneRepMaxes", () => {
     ]);
   });
 
+  it("judges a session's movements against what came before it, in any order", () => {
+    const lines = [
+      { movementId: "back_squat", load: 300, reps: 1, rx: true },
+      { movementId: "front_squat", load: 200, reps: 1, rx: true },
+    ];
+    const values = (movementResults: typeof lines, extra: Partial<WorkoutResult> = {}) =>
+      replay([lift(1, "back_squat", 0, 1, { movementResults, ...extra })], { movementId: "back_squat" })
+        .map(({ movementId, value }) => `${movementId} ${value}`)
+        .sort();
+    expect(values(lines)).toEqual(["back_squat 300", "front_squat 200"]);
+    expect(values([...lines].reverse())).toEqual(values(lines));
+
+    // Each lift's feedback counts once: front squat isn't also marked down through back squat.
+    const fixed: OneRepMaxRecord[] = [
+      { movementId: "back_squat", value: 300, source: "reported", recordedAt: day(1) },
+    ];
+    const heavy = lift(2, "back_squat", 0, 1, {
+      movementResults: lines.map((line) => ({ ...line, load: 100 })),
+      loadFeedback: lines.map(({ movementId }) => ({ movementId, feedback: "too_heavy" as const })),
+    });
+    expect(replay([heavy], { fixed, movementId: "back_squat" }).map(({ value }) => value)).toEqual([
+      276,
+      Math.round(255 * 0.92),
+    ]);
+  });
+
   it("does not hold an old estimate to strength standards entered since", () => {
     const athlete = { experience: TrainingExperience.Experienced, bodyweight: 200 };
     const old = [lift(1, "bench_press", 135, 1)];
     expect(replay(old, { athlete })).toEqual([]);
-    expect(replay(old, { athlete, already: true })).toMatchObject([{ value: 135 }]);
+    expect(replay(old, { athlete, stored: 135 })).toMatchObject([{ value: 135 }]);
   });
 });

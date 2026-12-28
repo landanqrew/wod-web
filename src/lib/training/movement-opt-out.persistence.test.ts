@@ -4,7 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db, pool } from "../db";
 import { athletes, gyms, programmedWorkouts, users } from "../db/schema";
 import { getAthleteById } from "../data/athlete";
-import { getAssignedWorkoutForAthlete } from "../data/assigned-workout";
+import { getAssignedWorkoutForAthlete } from "../../../test/first-segment";
 import { getClassSessionsForGym } from "../data/gym-class";
 import { Equipment } from "../domain/models/equipment";
 import { MembershipRole } from "../domain/models/gym";

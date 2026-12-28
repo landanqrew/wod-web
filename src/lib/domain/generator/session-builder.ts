@@ -1,7 +1,7 @@
 import type { Athlete } from "../models/athlete";
 import type { Workout, TrainingSession, SessionBlock } from "../models/workout";
 import { SessionBlockType, WorkoutFormat } from "../models/workout";
-import { cardioMinutes, DEFAULT_FINISHER_MINUTES } from "../cardio/cardio";
+import { cardioMinutes } from "../cardio/cardio";
 import { generateWorkout } from "./workout-generator";
 import type { GenerateOptions } from "./workout-generator";
 import { generateWarmUp, generateCoolDown } from "./warmup-engine";
@@ -17,11 +17,9 @@ export interface SessionOptions {
   includeWarmUp?: boolean;
   /** Include cool-down block (default: true) */
   includeCoolDown?: boolean;
-  /** Provide a pre-built workout instead of generating one */
-  workout?: Workout;
-  /** Cardio workout to add after the main one */
-  finisher?: Workout;
-  /** Options for generating the WOD (if no workout provided) */
+  /** The session's Segments in order, instead of generating one */
+  segments?: Workout[];
+  /** Options for generating the WOD (if no segments provided) */
   generateOptions?: GenerateOptions;
 }
 
@@ -36,7 +34,7 @@ export interface SessionResult {
  *
  * Time allocation (for a 60-min session):
  * - Warm-up: ~10 min
- * - WOD: ~35-40 min (scales with total time)
+ * - WOD: ~35-40 min (scales with total time), shared between its Segments
  * - Cool-down: ~5-10 min
  */
 export function buildSession(
@@ -52,18 +50,24 @@ export function buildSession(
   const coolDownMinutes = includeCoolDown ? Math.max(5, Math.round(totalMinutes * 0.1)) : 0;
   const wodMinutes = totalMinutes - warmUpMinutes - coolDownMinutes;
 
-  // Get or generate the workout
-  const workout =
-    options.workout ??
-    generateWorkout(athlete, {
-      ...(options.generateOptions ?? { format: WorkoutFormat.AMRAP }),
-      timeCap:
-        options.generateOptions?.timeCap ?? Math.min(wodMinutes, 20),
-    });
+  // Get or generate the workouts
+  const segments = options.segments?.length
+    ? options.segments
+    : [
+        generateWorkout(athlete, {
+          ...(options.generateOptions ?? { format: WorkoutFormat.AMRAP }),
+          timeCap:
+            options.generateOptions?.timeCap ?? Math.min(wodMinutes, 20),
+        }),
+      ];
 
-  // Generate warm-up and cool-down based on the workout's movements
-  const warmUpDrills = includeWarmUp ? generateWarmUp(workout) : [];
-  const coolDownDrills = includeCoolDown ? generateCoolDown(workout) : [];
+  // One warm-up and cool-down cover every Segment's movements
+  const allWork: Workout = {
+    ...segments[0],
+    movements: segments.flatMap(({ movements }) => movements),
+  };
+  const warmUpDrills = includeWarmUp ? generateWarmUp(allWork) : [];
+  const coolDownDrills = includeCoolDown ? generateCoolDown(allWork) : [];
 
   // Build session blocks
   const blocks: SessionBlock[] = [];
@@ -76,18 +80,12 @@ export function buildSession(
     });
   }
 
-  blocks.push({
-    type:
-      workout.format === WorkoutFormat.Cardio ? SessionBlockType.Cardio : SessionBlockType.Metcon,
-    durationMinutes: cardioMinutes(workout) ?? workout.estimatedDuration ?? wodMinutes,
-    workout,
-  });
-
-  if (options.finisher) {
+  const evenShare = Math.max(1, Math.round(wodMinutes / segments.length));
+  for (const workout of segments) {
     blocks.push({
-      type: SessionBlockType.Cardio,
-      durationMinutes: cardioMinutes(options.finisher) ?? DEFAULT_FINISHER_MINUTES,
-      workout: options.finisher,
+      type: blockTypeFor(workout),
+      durationMinutes: cardioMinutes(workout) ?? workout.estimatedDuration ?? evenShare,
+      workout,
     });
   }
 
@@ -107,6 +105,17 @@ export function buildSession(
   };
 
   return { session, warmUpDrills, coolDownDrills };
+}
+
+function blockTypeFor({ format }: Workout): SessionBlockType {
+  switch (format) {
+    case WorkoutFormat.Strength:
+      return SessionBlockType.Strength;
+    case WorkoutFormat.Cardio:
+      return SessionBlockType.Cardio;
+    default:
+      return SessionBlockType.Metcon;
+  }
 }
 
 function formatWarmUpNotes(drills: WarmUpDrill[]): string {

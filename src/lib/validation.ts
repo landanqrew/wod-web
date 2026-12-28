@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WorkoutFormat, ScoreType, SessionBlockType } from "@/lib/domain/models/workout";
+import { MAX_SEGMENTS, WorkoutFormat, ScoreType, SessionBlockType } from "@/lib/domain/models/workout";
 import { MAX_CARDIO_MINUTES } from "@/lib/domain/cardio/cardio";
 import { MAX_DISTANCE_METERS, MAX_TIME_SECONDS } from "@/lib/domain/tracking/cardio-entry";
 import { intervalDefaults, intervalMinutes, IntervalPreset } from "@/lib/domain/intervals";
@@ -30,8 +30,14 @@ export const prescriptionSchema = z.object({
   notes: z.string().max(400).optional(),
 });
 
+const segmentIndexSchema = z.number().int().min(0).max(MAX_SEGMENTS - 1).default(0);
+
+/** Which of a Class Session's Segments to write: replace one, or add another. */
+export const segmentTargetSchema = z.union([z.literal("append"), segmentIndexSchema]);
+
 export const assignedWorkoutOverrideSchema = z
   .object({
+    assignedWorkoutId: z.string().min(1),
     movementIndex: z.number().int().nonnegative().max(19),
     movementId: z.string().min(1).optional(),
     reps: z.number().int().nonnegative().max(10_000).optional(),
@@ -49,6 +55,7 @@ export const assignedWorkoutOverrideSchema = z
 
 export const promoteLoadAdjustmentSchema = z.object({
   classSessionId: z.string().min(1),
+  assignedWorkoutId: z.string().min(1),
   movementIndex: z.number().int().nonnegative().max(19),
   reason: z.enum(["capability", "injury"]),
   reviewAfterSessions: z.number().int().min(1).max(20).default(5),
@@ -71,6 +78,8 @@ export const workoutSchema = z.object({
   isBenchmark: z.boolean(),
   estimatedDuration: z.number().int().positive().max(MAX_WORKOUT_MINUTES).optional(),
 });
+
+export const segmentsSchema = z.array(workoutSchema).min(1).max(MAX_SEGMENTS);
 
 const programmedPrescriptionSchema = prescriptionSchema.extend({
   rxLoad: z
@@ -202,6 +211,17 @@ export const generateOptionsSchema = z
     }
   });
 
+/** Solo generation's Segments in order: ones to generate, among ones already chosen. */
+export const segmentPlansSchema = z
+  .array(
+    z.union([
+      z.strictObject({ workout: workoutSchema }),
+      z.strictObject({ options: generateOptionsSchema }),
+    ]),
+  )
+  .min(1)
+  .max(MAX_SEGMENTS);
+
 export const movementResultSchema = z.object({
   movementId: z.string().min(1),
   load: z.number().nonnegative().max(2000).optional(),
@@ -243,6 +263,8 @@ export const logResultSchema = z.object({
   /** Persist the workout first when logging something freshly generated. */
   workout: workoutSchema.optional(),
   workoutId: z.string().min(1),
+  /** Links the results of one solo session's Segments. */
+  sessionGroupId: z.string().min(1).max(100).optional(),
   performedAt: z.string().min(4),
   scoreType: enumOf(ScoreType),
   timeSeconds: z.number().int().nonnegative().max(MAX_TIME_SECONDS).optional(),
@@ -264,7 +286,14 @@ export const logResultSchema = z.object({
 
 /** A workout done earlier and typed in from memory; the server builds its Workout. */
 export const pastWorkoutSchema = logResultSchema
-  .omit({ workout: true, workoutId: true, scoreType: true, peakLoad: true, loadFeedback: true })
+  .omit({
+    workout: true,
+    workoutId: true,
+    sessionGroupId: true,
+    scoreType: true,
+    peakLoad: true,
+    loadFeedback: true,
+  })
   .extend({
     performedAt: z.iso.datetime(),
     format: enumOf(WorkoutFormat),
@@ -286,7 +315,8 @@ export const editResultSchema = logResultSchema
 export const assignedWorkoutResultSchema = logResultSchema.omit({
   workout: true,
   workoutId: true,
-});
+  sessionGroupId: true,
+}).extend({ assignedWorkoutId: z.string().min(1) });
 
 const localDateSchema = z
   .string()

@@ -107,6 +107,9 @@ export enum ScoreType {
   None = "none",
 }
 
+/** The most Segments one session can hold. */
+export const MAX_SEGMENTS = 4;
+
 /**
  * Time blocks within a training session.
  */

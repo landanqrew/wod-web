@@ -2,8 +2,8 @@ import { impedimentsActiveOn } from "@/lib/domain/models/impediment";
 import { requireAthlete } from "@/lib/data/athlete";
 import { getClassesForGym, getUpcomingClassSessionsForAthlete } from "@/lib/data/gym-class";
 import { getGymMembers, getGymsForAthlete } from "@/lib/data/gym";
-import { getProgrammedWorkoutForSession } from "@/lib/data/programmed-workout";
-import { getAssignedWorkoutForAthlete } from "@/lib/data/assigned-workout";
+import { getProgrammedWorkoutsForSession } from "@/lib/data/programmed-workout";
+import { getAssignedWorkoutsForAthlete } from "@/lib/data/assigned-workout";
 import { getGymLibrary } from "@/lib/data/gym-library";
 import { getBenchmarkWorkouts, getResults } from "@/lib/data/training";
 import { MembershipRole } from "@/lib/domain/models/gym";
@@ -50,27 +50,30 @@ export default async function ClassesPage() {
       })
       .map(
         async (session) =>
-          [session.id, (await getProgrammedWorkoutForSession(session.id, athlete.id))?.workout] as const
+          [
+            session.id,
+            await getProgrammedWorkoutsForSession(session.id, athlete.id),
+          ] as const
       )
   );
   const assignedWorkouts = await Promise.all(
     upcomingSessions
       .filter(({ reserved }) => reserved)
-      .map(async (session) => [session.id, await getAssignedWorkoutForAthlete(session.id, athlete.id)] as const)
+      .map(async (session) => [session.id, await getAssignedWorkoutsForAthlete(session.id, athlete.id)] as const)
   );
   const assignedWorkoutsBySession = Object.fromEntries(assignedWorkouts);
+  const assignedMovementsFor = (sessionId: string) =>
+    (assignedWorkoutsBySession[sessionId] ?? []).flatMap(({ workout }) => workout.movements);
   const fatigueAdviceBySession = Object.fromEntries(
     upcomingSessions.map((session) => [
       session.id,
-      assignedWorkoutsBySession[session.id]
-        ? muscleLoadAdvice(
-            assignedWorkoutsBySession[session.id]!.workout,
-            results,
-            session.localDate,
-            4,
-            session.timeZone
-          )
-        : [],
+      muscleLoadAdvice(
+        { movements: assignedMovementsFor(session.id) },
+        results,
+        session.localDate,
+        4,
+        session.timeZone
+      ),
     ])
   );
   const movementOptionsBySession = Object.fromEntries(
@@ -79,7 +82,7 @@ export default async function ClassesPage() {
       const activeImpediments = impedimentsActiveOn(athlete.impediments, session.localDate);
       const constraints = mergeConstraints(activeImpediments);
       const assignedMovementIds = new Set(
-        assignedWorkoutsBySession[session.id]?.workout.movements.map(({ movementId }) => movementId) ?? []
+        assignedMovementsFor(session.id).map(({ movementId }) => movementId)
       );
       return [
         session.id,

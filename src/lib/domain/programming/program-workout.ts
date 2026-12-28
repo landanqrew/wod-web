@@ -10,7 +10,7 @@ import {
   type HeartRateZone,
   type Workout,
 } from "../models/workout";
-import { getAllMovements } from "../movements/library";
+import { getAllMovements, getMovement } from "../movements/library";
 import {
   createProgrammedMovementPrescription,
   STRENGTH_SETS,
@@ -57,6 +57,8 @@ export interface ProgramOptions {
   /** Explicit calorie prescription; useful for compatibility or coach intent. */
   calorieTarget?: number;
   excludeMovements?: string[];
+  /** The session's other Segments, whose work this one should not repeat. */
+  otherSegments?: Workout[];
   /** Cardio only: the movement to do; any available one when omitted. */
   cardioMovementId?: string;
   /** Cardio only */
@@ -187,6 +189,9 @@ export function programWorkout(
     if (preferred.length >= movementCount) available = preferred;
   }
 
+  if (options.format === WorkoutFormat.Strength) available = strengthPool(available);
+  available = preferFreshWork(available, movementCount, options.otherSegments);
+
   const selected =
     options.format === WorkoutFormat.Strength
       ? selectStrengthMovements(available, movementCount)
@@ -243,7 +248,8 @@ export function programWorkout(
 
 function programCardio(available: Movement[], options: ProgramOptions): Workout {
   if (available.length === 0) throw new Error("No cardio movement is available");
-  const movement = available[Math.floor(Math.random() * available.length)];
+  const candidates = withoutRepeats(available, 1, options.otherSegments);
+  const movement = candidates[Math.floor(Math.random() * candidates.length)];
   const prescription = createProgrammedMovementPrescription(movement, options.format);
   if (options.cardioMinutes) prescription.duration = options.cardioMinutes * 60;
   if (options.heartRateZone) prescription.heartRateZone = options.heartRateZone;
@@ -255,6 +261,40 @@ function programCardio(available: Movement[], options: ProgramOptions): Workout 
     scoreType: getScoreType(options.format),
     isBenchmark: false,
   };
+}
+
+/** Narrow the pool only while it can still fill the workout. */
+function narrow(
+  pool: Movement[],
+  count: number,
+  keep: (movement: Movement) => boolean,
+): Movement[] {
+  const kept = pool.filter(keep);
+  return kept.length >= count ? kept : pool;
+}
+
+function withoutRepeats(pool: Movement[], count: number, otherSegments: Workout[] = []) {
+  const used = new Set(
+    otherSegments.flatMap(({ movements }) => movements.map(({ movementId }) => movementId)),
+  );
+  return narrow(pool, count, ({ id }) => !used.has(id));
+}
+
+/**
+ * Prefer Movements the other Segments don't use, then ones that spare the
+ * Muscles their strength work mainly loads.
+ */
+function preferFreshWork(pool: Movement[], count: number, otherSegments: Workout[] = []) {
+  const worked = new Set(
+    otherSegments
+      .filter(({ format }) => format === WorkoutFormat.Strength)
+      .flatMap(({ movements }) =>
+        movements.flatMap(({ movementId }) => getMovement(movementId)?.primaryMuscles ?? []),
+      ),
+  );
+  return narrow(withoutRepeats(pool, count, otherSegments), count, ({ primaryMuscles }) =>
+    primaryMuscles.every((muscle) => !worked.has(muscle)),
+  );
 }
 
 /** Patterns a strength session rotates through, big lifts first. */
@@ -278,10 +318,9 @@ function strengthPool(pool: Movement[]): Movement[] {
 
 /** One Movement per primary pattern in turn: squat, hinge, push, pull, … */
 function selectStrengthMovements(pool: Movement[], count: number): Movement[] {
-  const candidates = strengthPool(pool);
-  if (candidates.length === 0) throw new Error("No strength movement is available");
+  if (pool.length === 0) throw new Error("No strength movement is available");
   const byPattern = new Map<MovementPattern, Movement[]>();
-  for (const movement of candidates) {
+  for (const movement of pool) {
     const pattern = movement.movementPatterns[0];
     if (pattern === undefined) continue;
     byPattern.set(pattern, [...(byPattern.get(pattern) ?? []), movement]);

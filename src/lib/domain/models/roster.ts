@@ -6,17 +6,22 @@ import type {
   ScalingPattern,
 } from "../personalisation/assigned-workout-diff";
 
+export interface RosterSegment {
+  assignedWorkout: AssignedWorkout | null;
+  diffs: RosterMovementDiff[];
+}
+
 export interface RosterAthlete {
   athleteId: string;
   athleteName: string;
-  assignedWorkout: AssignedWorkout | null;
-  diffs: RosterMovementDiff[];
+  /** Lined up with the session's Programmed Workouts. */
+  segments: RosterSegment[];
   activeImpediments: Impediment[];
 }
 
 export interface ClassSessionRoster {
   classSessionId: string;
-  programmedWorkout: Workout | null;
+  programmedWorkouts: Workout[];
   athletes: RosterAthlete[];
   scalingPatterns: ScalingPattern[];
 }

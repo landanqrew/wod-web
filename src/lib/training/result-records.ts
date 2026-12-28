@@ -101,10 +101,10 @@ async function rebuildStoredOneRepMaxes(
   const stored = await tx.select().from(oneRepMaxes).where(eq(oneRepMaxes.athleteId, athlete.id));
   const replaced = stored.filter((row) => row.workoutResultId !== null && movementIds.has(row.movementId));
   const replacedIds = new Set(replaced.map(({ id }) => id));
-  const estimated = new Set(
+  const unchanged = new Map(
     replaced
-      .filter((row) => row.source === "logged" && row.workoutResultId !== changedResultId)
-      .map((row) => `${row.workoutResultId} ${row.movementId}`),
+      .filter((row) => row.workoutResultId !== changedResultId)
+      .map((row) => [`${row.workoutResultId} ${row.movementId} ${row.source}`, row.value]),
   );
 
   const rebuilt = rebuildOneRepMaxes({
@@ -123,7 +123,7 @@ async function rebuildStoredOneRepMaxes(
       experience: (athlete.experience ?? undefined) as Athlete["experience"],
     },
     movementIds,
-    alreadyEstimated: (resultId, movementId) => estimated.has(`${resultId} ${movementId}`),
+    storedValue: (resultId, movementId, source) => unchanged.get(`${resultId} ${movementId} ${source}`),
   });
 
   if (replaced.length > 0) await tx.delete(oneRepMaxes).where(inArray(oneRepMaxes.id, [...replacedIds]));

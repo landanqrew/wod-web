@@ -250,13 +250,18 @@ export async function materialiseAssignedWorkout(
     athleteId: string;
     gymId: string;
     localDate: string;
+    segmentIndex: number;
     programmedWorkout: Workout;
   },
 ) {
+  const isThisSegment = and(
+    eq(assignedWorkouts.reservationId, input.reservationId),
+    eq(assignedWorkouts.segmentIndex, input.segmentIndex),
+  );
   const [existing] = await tx
     .select()
     .from(assignedWorkouts)
-    .where(eq(assignedWorkouts.reservationId, input.reservationId))
+    .where(isThisSegment)
     .limit(1)
     .for("update");
   const id = existing?.id ?? newId("assigned_workout");
@@ -304,9 +309,12 @@ export async function materialiseAssignedWorkout(
     .values({
       id,
       reservationId: input.reservationId,
+      segmentIndex: input.segmentIndex,
       ...derived,
     })
-    .onConflictDoNothing({ target: assignedWorkouts.reservationId })
+    .onConflictDoNothing({
+      target: [assignedWorkouts.reservationId, assignedWorkouts.segmentIndex],
+    })
     .returning({ id: assignedWorkouts.id });
   if (stored) {
     await syncAssignedWorkoutLedger(tx, input.athleteId, derived);
@@ -315,7 +323,7 @@ export async function materialiseAssignedWorkout(
   const [conflict] = await tx
     .select()
     .from(assignedWorkouts)
-    .where(eq(assignedWorkouts.reservationId, input.reservationId))
+    .where(isThisSegment)
     .limit(1);
   if (!conflict) throw new Error("Assigned Workout was not materialised");
   await syncAssignedWorkoutLedger(tx, input.athleteId, {
@@ -335,6 +343,7 @@ export async function reconcileAssignedWorkoutsForAthleteInTransaction(
       reservationId: reservations.id,
       gymId: gymClasses.gymId,
       localDate: classSessions.localDate,
+      segmentIndex: programmedWorkouts.segmentIndex,
       programmedWorkout: programmedWorkouts.workout,
     })
     .from(assignedWorkouts)
@@ -346,7 +355,10 @@ export async function reconcileAssignedWorkoutsForAthleteInTransaction(
     .innerJoin(gymClasses, eq(gymClasses.id, classSessions.classId))
     .innerJoin(
       programmedWorkouts,
-      eq(programmedWorkouts.classSessionId, classSessions.id),
+      and(
+        eq(programmedWorkouts.classSessionId, classSessions.id),
+        eq(programmedWorkouts.segmentIndex, assignedWorkouts.segmentIndex),
+      ),
     )
     .where(
       and(
@@ -375,6 +387,7 @@ export async function ensureAssignedWorkoutsForAthlete(athleteId: string) {
         reservationId: reservations.id,
         gymId: gymClasses.gymId,
         localDate: classSessions.localDate,
+        segmentIndex: programmedWorkouts.segmentIndex,
         programmedWorkout: programmedWorkouts.workout,
       })
       .from(reservations)
@@ -386,7 +399,10 @@ export async function ensureAssignedWorkoutsForAthlete(athleteId: string) {
       )
       .leftJoin(
         assignedWorkouts,
-        eq(assignedWorkouts.reservationId, reservations.id),
+        and(
+          eq(assignedWorkouts.reservationId, reservations.id),
+          eq(assignedWorkouts.segmentIndex, programmedWorkouts.segmentIndex),
+        ),
       )
       .where(
         and(

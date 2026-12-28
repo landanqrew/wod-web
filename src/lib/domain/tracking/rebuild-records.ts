@@ -6,6 +6,7 @@ import {
   recordsFromResult,
   type LoadFeedback,
   type OneRepMaxRecord,
+  type OneRepMaxSource,
   type StrengthProfile,
 } from "../strength/one-rep-max";
 import { heaviestPerMovement } from "./movement-results";
@@ -51,17 +52,17 @@ export function rebuildOneRepMaxes({
   fixed,
   athlete,
   movementIds,
-  alreadyEstimated,
+  storedValue,
 }: {
   results: readonly WorkoutResult[];
   fixed: readonly OneRepMaxRecord[];
   athlete: Omit<StrengthProfile, "records">;
   movementIds: ReadonlySet<string>;
   /**
-   * True when this result's set already beat the athlete's strength standards. Those
-   * move with bodyweight and experience, so today's must not judge it again.
+   * What a result that hasn't changed gave last time. Strength standards move with
+   * bodyweight and experience, so today's must not judge or redo it.
    */
-  alreadyEstimated: (resultId: string, movementId: string) => boolean;
+  storedValue: (resultId: string, movementId: string, source: OneRepMaxSource) => number | undefined;
 }): DerivedOneRepMax[] {
   const standing: OneRepMaxRecord[] = [];
   const derived: DerivedOneRepMax[] = [];
@@ -87,11 +88,14 @@ export function rebuildOneRepMaxes({
       stand(waiting.shift()!);
     }
 
+    // Movements in one session are judged against what was known before it, not each other.
+    const before = [...standing];
     const heaviest = heaviestPerMovement(result).filter(({ movementId }) => movementIds.has(movementId));
     for (const { movementId } of heaviest) {
-      const profile: StrengthProfile = alreadyEstimated(result.id, movementId)
-        ? { sex: athlete.sex, records: standing }
-        : { ...athlete, records: standing };
+      const profile: StrengthProfile =
+        storedValue(result.id, movementId, "logged") !== undefined
+          ? { sex: athlete.sex, records: before }
+          : { ...athlete, records: before };
       const sets = {
         performedAt: result.performedAt,
         movementResults: result.movementResults.filter((line) => line.movementId === movementId),
@@ -101,13 +105,16 @@ export function rebuildOneRepMaxes({
       }
     }
 
+    const afterSets = [...standing];
     for (const { movementId, load, reps } of heaviest) {
       const feedback = feedbackFor(result, movementId);
       if (!feedback) continue;
-      const current =
-        estimateOneRepMax(movementId, { ...athlete, records: standing }, performedAt)?.value ??
-        epleyOneRepMax(load ?? 0, reps && reps <= 10 ? reps : 5);
-      const value = current === undefined ? undefined : applyLoadFeedback(current, feedback);
+      const estimate = estimateOneRepMax(movementId, { ...athlete, records: afterSets }, performedAt);
+      const current = estimate?.value ?? epleyOneRepMax(load ?? 0, reps && reps <= 10 ? reps : 5);
+      const fromRecords = estimate !== undefined && estimate.basis !== "standards";
+      const value =
+        (fromRecords ? undefined : storedValue(result.id, movementId, "feedback")) ??
+        (current === undefined ? undefined : applyLoadFeedback(current, feedback));
       if (value !== undefined) derive(result, { movementId, value, source: "feedback" });
     }
   }

@@ -291,3 +291,26 @@ it("keeps feedback estimates that were never linked to a result", async () => {
   await deleteResultForAthlete(athleteId, result.id);
   expect(await currentSquatMax()).toBe(215);
 });
+
+it("rounds a fractional single instead of failing to save", async () => {
+  const workout = workoutWith({});
+  await logResultForAthlete(athleteId, {
+    workout,
+    workoutId: workout.id,
+    performedAt: day(1),
+    scoreType: ScoreType.Load,
+    peakLoad: 133,
+    rx: true,
+    movementResults: [{ movementId: "back_squat", reps: 1, load: 132.5, rx: true }],
+  });
+  expect(await currentSquatMax()).toBe(133);
+});
+
+it("keeps old feedback when the athlete's experience changes later", async () => {
+  await db.update(athletes).set({ bodyweight: 200, experience: "new" }).where(eq(athletes.id, athleteId));
+  await squat(1, 100, [{ movementId: "back_squat", feedback: "too_heavy" }]);
+  const lowered = await currentSquatMax();
+  await db.update(athletes).set({ experience: "experienced" }).where(eq(athletes.id, athleteId));
+  await squat(2, 95);
+  expect(await currentSquatMax()).toBe(lowered);
+});

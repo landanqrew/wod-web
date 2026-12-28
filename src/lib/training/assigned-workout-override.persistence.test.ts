@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool } from "../db";
 import { athletes, gyms, impediments, users, workouts } from "../db/schema";
-import { getAssignedWorkoutForAthlete } from "../data/assigned-workout";
+import { assignedWorkoutId, getAssignedWorkoutForAthlete, programmedWorkoutId } from "../../../test/first-segment";
 import { getClassSessionsForGym } from "../data/gym-class";
 import { Joint } from "../domain/models/body";
 import { Equipment } from "../domain/models/equipment";
@@ -112,11 +112,13 @@ describe("Assigned Workout overrides and reconciliation", () => {
     );
 
     await overrideAssignedWorkoutForAthlete(session.id, memberAthleteId, {
+      assignedWorkoutId: await assignedWorkoutId(session.id, memberAthleteId),
       movementIndex: 0,
       reps: 7,
       load: 250,
     });
     await overrideAssignedWorkoutForAthlete(session.id, memberAthleteId, {
+      assignedWorkoutId: await assignedWorkoutId(session.id, memberAthleteId),
       movementIndex: 1,
       duration: 45,
     });
@@ -143,11 +145,13 @@ describe("Assigned Workout overrides and reconciliation", () => {
 
     await expect(
       overrideAssignedWorkoutForAthlete(session.id, outsiderAthleteId, {
+        assignedWorkoutId: await assignedWorkoutId(session.id, outsiderAthleteId),
         movementIndex: 0,
         load: 300,
       }),
     ).rejects.toThrow("Assigned Workout not found");
     await overrideAssignedWorkoutForAthlete(session.id, memberAthleteId, {
+      assignedWorkoutId: await assignedWorkoutId(session.id, memberAthleteId),
       movementIndex: 0,
       movementId: "front_squat",
     });
@@ -175,6 +179,7 @@ describe("Assigned Workout overrides and reconciliation", () => {
     await updateProgrammedWorkoutForSession(
       session.id,
       ownerAthleteId,
+      await programmedWorkoutId(session.id),
       programmed("back_squat", 3, 185),
     );
     assigned = await getAssignedWorkoutForAthlete(session.id, memberAthleteId);
@@ -186,6 +191,7 @@ describe("Assigned Workout overrides and reconciliation", () => {
     await updateProgrammedWorkoutForSession(
       session.id,
       ownerAthleteId,
+      await programmedWorkoutId(session.id),
       programmed("deadlift", 4, 275),
     );
     assigned = await getAssignedWorkoutForAthlete(session.id, memberAthleteId);
@@ -199,9 +205,19 @@ describe("Assigned Workout overrides and reconciliation", () => {
 
     const unchangedAt = assigned!.updatedAt;
     const sameProgram = programmed("deadlift", 4, 275);
-    await updateProgrammedWorkoutForSession(session.id, ownerAthleteId, sameProgram);
+    await updateProgrammedWorkoutForSession(
+      session.id,
+      ownerAthleteId,
+      await programmedWorkoutId(session.id),
+      sameProgram,
+    );
     const once = await getAssignedWorkoutForAthlete(session.id, memberAthleteId);
-    await updateProgrammedWorkoutForSession(session.id, ownerAthleteId, sameProgram);
+    await updateProgrammedWorkoutForSession(
+      session.id,
+      ownerAthleteId,
+      await programmedWorkoutId(session.id),
+      sameProgram,
+    );
     const twice = await getAssignedWorkoutForAthlete(session.id, memberAthleteId);
     expect(once?.updatedAt).toEqual(twice?.updatedAt);
     expect(once?.updatedAt.getTime()).toBeGreaterThanOrEqual(unchangedAt.getTime());
@@ -209,6 +225,7 @@ describe("Assigned Workout overrides and reconciliation", () => {
     await updateProgrammedWorkoutForSession(
       session.id,
       ownerAthleteId,
+      await programmedWorkoutId(session.id),
       programmed("back_squat", 5, 225),
     );
     await addImpedimentFor(memberAthleteId, {
@@ -229,6 +246,7 @@ describe("Assigned Workout overrides and reconciliation", () => {
     expect(assigned?.workout.movements[0].movementId).not.toBe("back_squat");
     await expect(
       overrideAssignedWorkoutForAthlete(session.id, memberAthleteId, {
+        assignedWorkoutId: await assignedWorkoutId(session.id, memberAthleteId),
         movementIndex: 0,
         movementId: "back_squat",
       }),
@@ -264,6 +282,7 @@ describe("Assigned Workout overrides and reconciliation", () => {
       new Date("2027-01-01T00:00:00Z"),
     );
     await overrideAssignedWorkoutForAthlete(session.id, ownerAthleteId, {
+      assignedWorkoutId: await assignedWorkoutId(session.id, ownerAthleteId),
       movementIndex: 0,
       movementId: "burpee",
     });
@@ -275,6 +294,7 @@ describe("Assigned Workout overrides and reconciliation", () => {
     await updateProgrammedWorkoutForSession(
       session.id,
       ownerAthleteId,
+      await programmedWorkoutId(session.id),
       updateProgrammedTiming(
         applyNorwegian4x4(createManualProgrammedWorkout()),
         "workInterval",

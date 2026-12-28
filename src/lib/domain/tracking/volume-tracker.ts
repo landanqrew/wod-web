@@ -1,5 +1,6 @@
 import type { WorkoutResult } from "../models/workout-result";
 import { filterByDateRange } from "./history";
+import { countSessions, groupBySession } from "./sessions";
 import { movementResultVolume } from "./movement-results";
 
 /**
@@ -9,9 +10,9 @@ export interface VolumeSummary {
   /** Date range covered */
   startDate: string;
   endDate: string;
-  /** Total number of workouts logged */
+  /** Sessions logged; one with several Segments counts once */
   totalWorkouts: number;
-  /** Number of Rx workouts */
+  /** Sessions with every Segment done Rx */
   rxWorkouts: number;
   /** Total training load (sum of all load * reps * sets across all movements) */
   totalVolumeLbs: number;
@@ -60,16 +61,14 @@ export class VolumeTracker {
 
     let totalVolumeLbs = 0;
     const rpeValues: number[] = [];
-    let rxCount = 0;
     const dayDistribution = new Array(7).fill(0);
 
-    for (const result of results) {
-      if (result.rx) rxCount++;
-      if (result.rpe !== undefined) rpeValues.push(result.rpe);
+    for (const [first] of groupBySession(results)) {
+      dayDistribution[new Date(first.performedAt).getUTCDay()]++;
+    }
 
-      // Day of week
-      const date = new Date(result.performedAt);
-      dayDistribution[date.getUTCDay()]++;
+    for (const result of results) {
+      if (result.rpe !== undefined) rpeValues.push(result.rpe);
 
       // Process movement results
       for (const mr of result.movementResults) {
@@ -115,8 +114,8 @@ export class VolumeTracker {
     return {
       startDate,
       endDate,
-      totalWorkouts: results.length,
-      rxWorkouts: rxCount,
+      totalWorkouts: countSessions(results),
+      rxWorkouts: groupBySession(results).filter((session) => session.every(({ rx }) => rx)).length,
       totalVolumeLbs,
       averageRpe:
         rpeValues.length > 0

@@ -1,4 +1,4 @@
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, asc, count, eq, gt } from "drizzle-orm";
 import { db } from "../db";
 import {
   classSessions,
@@ -86,6 +86,26 @@ export async function reserveClassSessionForAthleteInTransaction(
     throw new Error("Class Session not found");
   }
 
+  const materialiseSegments = async (reservationId: string) => {
+    const segments = await tx
+      .select({
+        segmentIndex: programmedWorkouts.segmentIndex,
+        programmedWorkout: programmedWorkouts.workout,
+      })
+      .from(programmedWorkouts)
+      .where(eq(programmedWorkouts.classSessionId, classSessionId))
+      .orderBy(asc(programmedWorkouts.segmentIndex));
+    for (const segment of segments) {
+      await materialiseAssignedWorkout(tx, {
+        reservationId,
+        athleteId,
+        gymId: candidate.gymId,
+        localDate: session.localDate,
+        ...segment,
+      });
+    }
+  };
+
   const [existing] = await tx
     .select({ id: reservations.id })
     .from(reservations)
@@ -97,20 +117,7 @@ export async function reserveClassSessionForAthleteInTransaction(
       )
       .limit(1);
   if (existing) {
-    const [programmed] = await tx
-      .select({ workout: programmedWorkouts.workout })
-      .from(programmedWorkouts)
-      .where(eq(programmedWorkouts.classSessionId, classSessionId))
-      .limit(1);
-    if (programmed) {
-      await materialiseAssignedWorkout(tx, {
-        reservationId: existing.id,
-        athleteId,
-        gymId: candidate.gymId,
-        localDate: session.localDate,
-        programmedWorkout: programmed.workout,
-      });
-    }
+    await materialiseSegments(existing.id);
     return existing.id;
   }
 
@@ -126,20 +133,7 @@ export async function reserveClassSessionForAthleteInTransaction(
     classSessionId,
     athleteId,
   });
-  const [programmed] = await tx
-    .select({ workout: programmedWorkouts.workout })
-    .from(programmedWorkouts)
-    .where(eq(programmedWorkouts.classSessionId, classSessionId))
-    .limit(1);
-  if (programmed) {
-    await materialiseAssignedWorkout(tx, {
-      reservationId,
-      athleteId,
-      gymId: candidate.gymId,
-      localDate: session.localDate,
-      programmedWorkout: programmed.workout,
-    });
-  }
+  await materialiseSegments(reservationId);
   return reservationId;
 }
 

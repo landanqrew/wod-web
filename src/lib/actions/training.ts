@@ -15,9 +15,9 @@ import {
 } from "@/lib/training/log";
 import { newId } from "@/lib/ids";
 import { getStrengthProfile } from "@/lib/training/strength";
-import { generateOptionsSchema, saveSessionSchema, workoutSchema } from "@/lib/validation";
-import { generateWorkout } from "@/lib/domain/generator/workout-generator";
-import type { GenerateOptions } from "@/lib/domain/generator/workout-generator";
+import { saveSessionSchema, segmentPlansSchema, segmentsSchema, workoutSchema } from "@/lib/validation";
+import { generateSegments } from "@/lib/domain/generator/workout-generator";
+import type { SegmentPlan } from "@/lib/domain/generator/workout-generator";
 import { buildSession } from "@/lib/domain/generator/session-builder";
 import { mergeConstraints } from "@/lib/domain/scaling/constraint-engine";
 import { generateAllScalingTiers } from "@/lib/domain/scaling/scaling-tiers";
@@ -26,12 +26,12 @@ import type { Workout, TrainingSession, SessionBlock } from "@/lib/domain/models
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
 import type { WarmUpDrill, CoolDownDrill } from "@/lib/domain/generator/warmup-engine";
 
-/** Generate a workout under the athlete's equipment + impediment constraints. */
-export async function generateWorkoutAction(raw: unknown): Promise<Workout> {
+/** Generate a session's Segments under the athlete's equipment + impediment constraints. */
+export async function generateSegmentsAction(raw: unknown): Promise<Workout[]> {
   const athlete = await requireAthleteToday();
-  const options = generateOptionsSchema.parse(raw) as GenerateOptions;
+  const plans = segmentPlansSchema.parse(raw) as SegmentPlan[];
   const strength = await getStrengthProfile(athlete);
-  return hydrateWorkout(generateWorkout(athlete, options, strength));
+  return generateSegments(athlete, plans, strength).map(hydrateWorkout);
 }
 
 export async function scaleWorkoutAction(raw: unknown): Promise<ScaledWorkout[]> {
@@ -43,21 +43,23 @@ export async function scaleWorkoutAction(raw: unknown): Promise<ScaledWorkout[]>
     optedOut: athlete.optedOutMovements,
   }).map((tier) => ({
     ...tier,
-    workout: hydrateWorkout(tier.workout),
+    workout: hydrateWorkout({
+      ...tier.workout,
+      // Benchmark ids are the same for everyone; this athlete's version needs its own.
+      id: workout.isBenchmark ? newId("wod") : tier.workout.id,
+    }),
   }));
 }
 
-export async function buildSessionAction(raw: unknown, rawFinisher?: unknown): Promise<{
+export async function buildSessionAction(raw: unknown): Promise<{
   session: TrainingSession;
   warmUpDrills: WarmUpDrill[];
   coolDownDrills: CoolDownDrill[];
 }> {
   const athlete = await requireAthlete();
-  const workout = workoutSchema.parse(raw) as Workout;
-  const finisher = rawFinisher ? (workoutSchema.parse(rawFinisher) as Workout) : undefined;
+  const segments = segmentsSchema.parse(raw) as Workout[];
   const result = buildSession(athlete, {
-    workout,
-    finisher,
+    segments,
     totalMinutes: athlete.preferredDuration ?? 60,
   });
   return {

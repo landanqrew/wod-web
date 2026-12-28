@@ -138,15 +138,26 @@ export async function overrideAssignedWorkoutForAthlete(
     const [assigned] = await tx
       .select()
       .from(assignedWorkouts)
-      .where(eq(assignedWorkouts.reservationId, reservation.id))
+      .where(
+        and(
+          eq(assignedWorkouts.reservationId, reservation.id),
+          eq(assignedWorkouts.id, input.assignedWorkoutId),
+        ),
+      )
       .limit(1)
       .for("update");
+    if (!assigned) throw new Error("Assigned Workout not found");
     const [programmed] = await tx
       .select({ workout: programmedWorkouts.workout })
       .from(programmedWorkouts)
-      .where(eq(programmedWorkouts.classSessionId, classSessionId))
+      .where(
+        and(
+          eq(programmedWorkouts.classSessionId, classSessionId),
+          eq(programmedWorkouts.segmentIndex, assigned.segmentIndex),
+        ),
+      )
       .limit(1);
-    if (!assigned || !programmed) throw new Error("Assigned Workout not found");
+    if (!programmed) throw new Error("Assigned Workout not found");
     const [completed] = await tx
       .select({ id: workoutResults.id })
       .from(workoutResults)
