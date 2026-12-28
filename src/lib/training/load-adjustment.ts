@@ -110,6 +110,7 @@ export async function promoteLoadAdjustmentForAthlete(
         and(
           eq(reservations.classSessionId, input.classSessionId),
           eq(reservations.athleteId, athleteId),
+          eq(assignedWorkouts.segmentIndex, input.segmentIndex),
         ),
       )
       .limit(1)

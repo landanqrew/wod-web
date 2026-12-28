@@ -7,7 +7,7 @@ import {
   getClassSessionsForGym,
   getUpcomingClassSessionsForAthlete,
 } from "../data/gym-class";
-import { getProgrammedWorkoutForSession } from "../data/programmed-workout";
+import { getProgrammedWorkoutForSession } from "../../../test/first-segment";
 import { Equipment, EQUIPMENT_PRESETS } from "../domain/models/equipment";
 import { MembershipRole } from "../domain/models/gym";
 import { Muscle } from "../domain/models/body";

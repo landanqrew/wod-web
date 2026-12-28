@@ -31,6 +31,7 @@ function assigned(
   return {
     id: "assigned",
     reservationId: "reservation",
+    segmentIndex: 0,
     workout: {
       ...programmed,
       movements: [{ movementId, reps: 5, load }],

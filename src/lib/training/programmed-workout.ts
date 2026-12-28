@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   count,
   eq,
   gt,
@@ -11,6 +12,7 @@ import {
 import { db } from "../db";
 import { rowToWorkout } from "../db/mappers";
 import {
+  assignedWorkouts,
   classSessions,
   gymClasses,
   gymEquipment,
@@ -18,6 +20,7 @@ import {
   memberships,
   programmedWorkouts,
   reservations,
+  workoutResults,
   workouts,
 } from "../db/schema";
 import { MembershipRole } from "../domain/models/gym";
@@ -32,7 +35,7 @@ import {
 import type { StationWarning } from "../domain/programming";
 import type { Muscle } from "../domain/models/body";
 import { getMovement } from "../domain/movements/library";
-import type { Workout } from "../domain/models/workout";
+import { MAX_SEGMENTS, type Workout } from "../domain/models/workout";
 import { changeProgrammedWorkoutFormat } from "../domain/programming/manual-workout";
 import { newId } from "../ids";
 import { programmedWorkoutSchema } from "../validation";
@@ -271,6 +274,56 @@ async function assertSourceWorkoutExists(
   }
 }
 
+/** Which of a Class Session's Segments to write: replace one, or add another. */
+export type SegmentTarget = number | "append";
+
+async function getSegmentsInTransaction(tx: Transaction, classSessionId: string) {
+  return tx
+    .select({
+      id: programmedWorkouts.id,
+      segmentIndex: programmedWorkouts.segmentIndex,
+      workout: programmedWorkouts.workout,
+    })
+    .from(programmedWorkouts)
+    .where(eq(programmedWorkouts.classSessionId, classSessionId))
+    .orderBy(asc(programmedWorkouts.segmentIndex));
+}
+
+/**
+ * Sessions in one gym-day can hold different numbers of Segments, so a target
+ * past the end of a shorter session adds to it rather than leaving a gap.
+ */
+function resolveSegmentIndex(target: SegmentTarget, segmentCount: number): number {
+  const segmentIndex = target === "append" ? segmentCount : Math.min(target, segmentCount);
+  if (segmentIndex >= MAX_SEGMENTS) {
+    throw new Error(`A Class Session has at most ${MAX_SEGMENTS} Segments`);
+  }
+  return segmentIndex;
+}
+
+async function materialiseForReservationsInTransaction(
+  tx: Transaction,
+  gymId: string,
+  session: TargetSession,
+  segmentIndex: number,
+  programmedWorkout: Workout,
+) {
+  const sessionReservations = await tx
+    .select({ id: reservations.id, athleteId: reservations.athleteId })
+    .from(reservations)
+    .where(eq(reservations.classSessionId, session.id));
+  for (const reservation of sessionReservations) {
+    await materialiseAssignedWorkout(tx, {
+      reservationId: reservation.id,
+      athleteId: reservation.athleteId,
+      gymId,
+      localDate: session.localDate,
+      segmentIndex,
+      programmedWorkout,
+    });
+  }
+}
+
 async function persistGymDayInTransaction(
   tx: Transaction,
   gymId: string,
@@ -278,21 +331,25 @@ async function persistGymDayInTransaction(
   sessions: readonly TargetSession[],
   workout: Workout,
   sourceWorkoutId: string | null,
+  target: SegmentTarget,
 ): Promise<string[]> {
   const ids: string[] = [];
   for (const session of sessions) {
+    const segments = await getSegmentsInTransaction(tx, session.id);
+    const segmentIndex = resolveSegmentIndex(target, segments.length);
     const id = newId("programmed_workout");
     const [stored] = await tx
       .insert(programmedWorkouts)
       .values({
         id,
         classSessionId: session.id,
+        segmentIndex,
         workout,
         sourceWorkoutId,
         programmedByAthleteId: athleteId,
       })
       .onConflictDoUpdate({
-        target: programmedWorkouts.classSessionId,
+        target: [programmedWorkouts.classSessionId, programmedWorkouts.segmentIndex],
         set: {
           workout,
           sourceWorkoutId,
@@ -302,19 +359,7 @@ async function persistGymDayInTransaction(
       })
       .returning({ id: programmedWorkouts.id });
     ids.push(stored.id);
-    const sessionReservations = await tx
-      .select({ id: reservations.id, athleteId: reservations.athleteId })
-      .from(reservations)
-      .where(eq(reservations.classSessionId, session.id));
-    for (const reservation of sessionReservations) {
-      await materialiseAssignedWorkout(tx, {
-        reservationId: reservation.id,
-        athleteId: reservation.athleteId,
-        gymId,
-        localDate: session.localDate,
-        programmedWorkout: workout,
-      });
-    }
+    await materialiseForReservationsInTransaction(tx, gymId, session, segmentIndex, workout);
   }
   return ids;
 }
@@ -327,6 +372,7 @@ export async function programGymDayInTransaction(
   localDate: string,
   rawWorkout: unknown,
   sourceWorkoutId: string | null = null,
+  target: SegmentTarget = 0,
 ): Promise<ProgrammedWorkoutWriteResult> {
   const windowHours = await lockProgrammingGymInTransaction(
     tx,
@@ -368,6 +414,7 @@ export async function programGymDayInTransaction(
     sessions,
     workout,
     sourceWorkoutId,
+    target,
   );
   return {
     programmedWorkoutIds: ids,
@@ -385,6 +432,7 @@ export async function programGymDay(
   localDate: string,
   rawWorkout: unknown,
   sourceWorkoutId: string | null = null,
+  target: SegmentTarget = 0,
 ): Promise<ProgrammedWorkoutWriteResult> {
   return db.transaction((tx) =>
     programGymDayInTransaction(
@@ -394,6 +442,7 @@ export async function programGymDay(
       localDate,
       rawWorkout,
       sourceWorkoutId,
+      target,
     ),
   );
 }
@@ -404,6 +453,7 @@ export async function programGymDayFromSource(
   localDate: string,
   sourceWorkoutId: string,
   rawWorkout?: unknown,
+  target: SegmentTarget = 0,
 ): Promise<ProgrammedWorkoutWriteResult> {
   return db.transaction(async (tx) => {
     await lockProgrammingGymInTransaction(tx, gymId, athleteId, "Gym not found");
@@ -427,6 +477,7 @@ export async function programGymDayFromSource(
         (rawWorkout as Workout | undefined) ?? rowToWorkout(source),
       ),
       sourceWorkoutId,
+      target,
     );
   });
 }
@@ -436,6 +487,7 @@ export async function generateProgrammedWorkoutForGymDay(
   athleteId: string,
   localDate: string,
   options: ProgramOptions,
+  target: SegmentTarget = 0,
 ): Promise<ProgrammedWorkoutWriteResult> {
   return db.transaction(async (tx) => {
     const windowHours = await lockProgrammingGymInTransaction(
@@ -460,6 +512,16 @@ export async function generateProgrammedWorkoutForGymDay(
       .select()
       .from(gymEquipment)
       .where(eq(gymEquipment.gymId, gymId));
+    const otherSegments: Workout[] = [];
+    for (const session of sessions) {
+      const segments = await getSegmentsInTransaction(tx, session.id);
+      const replaced = resolveSegmentIndex(target, segments.length);
+      otherSegments.push(
+        ...segments
+          .filter(({ segmentIndex }) => segmentIndex !== replaced)
+          .map(({ workout: segment }) => segment),
+      );
+    }
     const workout = parseProgrammedWorkout(
       programWorkout(
         {
@@ -475,7 +537,7 @@ export async function generateProgrammedWorkoutForGymDay(
           },
           avoidedMuscles: recoveringMuscles,
         },
-        options,
+        { ...options, otherSegments },
       ),
     );
     const ids = await persistGymDayInTransaction(
@@ -485,6 +547,7 @@ export async function generateProgrammedWorkoutForGymDay(
       sessions,
       workout,
       null,
+      target,
     );
     const stationWarnings = await findSessionStationWarningsInTransaction(
       tx,
@@ -507,6 +570,7 @@ export async function updateProgrammedWorkoutForSession(
   classSessionId: string,
   athleteId: string,
   rawWorkout: unknown,
+  segmentIndex = 0,
 ): Promise<ProgrammedWorkoutWriteResult> {
   return db.transaction(async (tx) => {
     const [candidate] = await tx
@@ -552,22 +616,21 @@ export async function updateProgrammedWorkoutForSession(
     const [updated] = await tx
       .update(programmedWorkouts)
       .set({ workout, programmedByAthleteId: athleteId, updatedAt: new Date() })
-      .where(eq(programmedWorkouts.classSessionId, classSessionId))
+      .where(
+        and(
+          eq(programmedWorkouts.classSessionId, classSessionId),
+          eq(programmedWorkouts.segmentIndex, segmentIndex),
+        ),
+      )
       .returning({ id: programmedWorkouts.id });
     if (!updated) throw new Error("Programmed Workout not found");
-    const sessionReservations = await tx
-      .select({ id: reservations.id, athleteId: reservations.athleteId })
-      .from(reservations)
-      .where(eq(reservations.classSessionId, classSessionId));
-    for (const reservation of sessionReservations) {
-      await materialiseAssignedWorkout(tx, {
-        reservationId: reservation.id,
-        athleteId: reservation.athleteId,
-        gymId: candidate.gymId,
-        localDate: session.localDate,
-        programmedWorkout: workout,
-      });
-    }
+    await materialiseForReservationsInTransaction(
+      tx,
+      candidate.gymId,
+      session,
+      segmentIndex,
+      workout,
+    );
     return {
       programmedWorkoutIds: [updated.id],
       recoveringMuscles: sortedMuscles(recoveringMuscles),
@@ -576,5 +639,81 @@ export async function updateProgrammedWorkoutForSession(
       ),
       stationWarnings,
     };
+  });
+}
+
+/**
+ * Take one Segment out of a Class Session, along with every athlete's version of
+ * it, and close the gap it leaves. Refused once anyone has logged it.
+ */
+export async function removeProgrammedSegmentForSession(
+  classSessionId: string,
+  athleteId: string,
+  segmentIndex: number,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [candidate] = await tx
+      .select({ gymId: gymClasses.gymId })
+      .from(classSessions)
+      .innerJoin(gymClasses, eq(gymClasses.id, classSessions.classId))
+      .where(eq(classSessions.id, classSessionId))
+      .limit(1);
+    if (!candidate) throw new Error("Class Session not found");
+    await lockProgrammingGymInTransaction(
+      tx,
+      candidate.gymId,
+      athleteId,
+      "Class Session not found",
+    );
+    await lockTargetSessionsInTransaction(
+      tx,
+      candidate.gymId,
+      { classSessionId },
+      "Class Session not found",
+    );
+    const segments = await getSegmentsInTransaction(tx, classSessionId);
+    const removed = segments.find((segment) => segment.segmentIndex === segmentIndex);
+    if (!removed) throw new Error("Programmed Workout not found");
+    if (segments.length === 1) throw new Error("A Class Session keeps at least one Segment");
+
+    const assigned = await tx
+      .select({
+        id: assignedWorkouts.id,
+        segmentIndex: assignedWorkouts.segmentIndex,
+        resultId: workoutResults.id,
+      })
+      .from(assignedWorkouts)
+      .innerJoin(reservations, eq(reservations.id, assignedWorkouts.reservationId))
+      .leftJoin(workoutResults, eq(workoutResults.assignedWorkoutId, assignedWorkouts.id))
+      .where(eq(reservations.classSessionId, classSessionId))
+      .orderBy(asc(assignedWorkouts.segmentIndex))
+      .for("update", { of: assignedWorkouts });
+    const versions = assigned.filter((row) => row.segmentIndex === segmentIndex);
+    if (versions.some(({ resultId }) => resultId !== null)) {
+      throw new Error("A logged Segment cannot be removed");
+    }
+
+    await tx.delete(programmedWorkouts).where(eq(programmedWorkouts.id, removed.id));
+    if (versions.length > 0) {
+      await tx.delete(assignedWorkouts).where(
+        inArray(
+          assignedWorkouts.id,
+          versions.map(({ id }) => id),
+        ),
+      );
+    }
+    // Lowest first: each row moves into a position that has just been vacated.
+    for (const row of segments.filter((segment) => segment.segmentIndex > segmentIndex)) {
+      await tx
+        .update(programmedWorkouts)
+        .set({ segmentIndex: row.segmentIndex - 1 })
+        .where(eq(programmedWorkouts.id, row.id));
+    }
+    for (const row of assigned.filter((entry) => entry.segmentIndex > segmentIndex)) {
+      await tx
+        .update(assignedWorkouts)
+        .set({ segmentIndex: row.segmentIndex - 1 })
+        .where(eq(assignedWorkouts.id, row.id));
+    }
   });
 }

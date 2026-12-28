@@ -1,14 +1,17 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "../db";
-import { assignedWorkouts, reservations } from "../db/schema";
+import { assignedWorkouts, reservations, workoutResults } from "../db/schema";
 import type { AssignedWorkout } from "../domain/models/assigned-workout";
 import { hydrateWorkout } from "./training";
 
-export async function getAssignedWorkoutForAthlete(
+export type AssignedSegment = AssignedWorkout & { resultLogged: boolean };
+
+/** The athlete's Assigned Workouts for one Class Session, in Segment order. */
+export async function getAssignedWorkoutsForAthlete(
   classSessionId: string,
   athleteId: string,
-): Promise<AssignedWorkout | null> {
+): Promise<AssignedSegment[]> {
   const [reservation] = await db
     .select({ id: reservations.id })
     .from(reservations)
@@ -21,10 +24,15 @@ export async function getAssignedWorkoutForAthlete(
     .limit(1);
   if (!reservation) throw new Error("Class Session not found");
 
-  const [row] = await db
-    .select()
+  const rows = await db
+    .select({ assigned: assignedWorkouts, resultId: workoutResults.id })
     .from(assignedWorkouts)
+    .leftJoin(workoutResults, eq(workoutResults.assignedWorkoutId, assignedWorkouts.id))
     .where(eq(assignedWorkouts.reservationId, reservation.id))
-    .limit(1);
-  return row ? { ...row, workout: hydrateWorkout(row.workout) } : null;
+    .orderBy(asc(assignedWorkouts.segmentIndex));
+  return rows.map(({ assigned, resultId }) => ({
+    ...assigned,
+    workout: hydrateWorkout(assigned.workout),
+    resultLogged: resultId !== null,
+  }));
 }

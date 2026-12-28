@@ -20,6 +20,7 @@ export interface AssignedMovementProvenance {
 export interface AssignedWorkout {
   id: string;
   reservationId: string;
+  segmentIndex: number;
   workout: Workout;
   provenance: AssignedMovementProvenance[];
   changes: PersonalisationChange[];

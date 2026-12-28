@@ -49,6 +49,24 @@ export function generateWorkout(
   return personaliseWorkout(programmedWorkout, { ...athlete, equipment, strength }).workout;
 }
 
+/** One of a session's Segments: already chosen, or still to generate. */
+export type SegmentPlan = { workout: Workout } | { options: GenerateOptions };
+
+/** Fill in a session's Segments in order, each steering clear of the others' work. */
+export function generateSegments(
+  athlete: Athlete,
+  plans: SegmentPlan[],
+  strength?: StrengthProfile,
+): Workout[] {
+  const chosen = plans.map((plan) => ("workout" in plan ? plan.workout : undefined));
+  plans.forEach((plan, index) => {
+    if (!("options" in plan)) return;
+    const otherSegments = chosen.filter((workout) => workout !== undefined);
+    chosen[index] = generateWorkout(athlete, { ...plan.options, otherSegments }, strength);
+  });
+  return chosen.filter((workout) => workout !== undefined);
+}
+
 /** Choosing to swim says there is a pool, whether or not the profile lists one. */
 function equipmentFor(athlete: Athlete, cardioMovementId?: string): Athlete["equipment"] {
   const chosen = cardioMovementId ? getMovement(cardioMovementId) : undefined;

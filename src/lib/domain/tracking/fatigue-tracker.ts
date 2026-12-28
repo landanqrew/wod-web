@@ -4,6 +4,7 @@ import type { Muscle } from "../models/body";
 import { isEasyCardio } from "../cardio/easy-cardio";
 import { getMovement } from "../movements/library";
 import { filterByDateRange } from "./history";
+import { countSessions, hardestPerSession } from "./sessions";
 
 /**
  * A single fatigue indicator with severity.
@@ -35,7 +36,7 @@ export interface FatigueReport {
   weeklyRpeAvg: number | null;
   /** Rolling 30-day average RPE */
   monthlyRpeAvg: number | null;
-  /** Recent workouts count (last 7 days), easy cardio included */
+  /** Recent sessions count (last 7 days), easy cardio included */
   recentWorkoutCount: number;
   /** Training load direction: increasing, steady, decreasing */
   loadTrend: "increasing" | "steady" | "decreasing" | "insufficient_data";
@@ -49,7 +50,7 @@ export interface MuscleLoadAdvice {
 
 /** Advisory overlap between an upcoming prescription and recent performed work. */
 export function muscleLoadAdvice(
-  workout: Workout,
+  workout: Pick<Workout, "movements">,
   results: WorkoutResult[],
   referenceLocalDate: string,
   windowDays = 4,
@@ -107,7 +108,8 @@ function localDateInTimeZone(date: Date, timeZone: string): string {
 
 /**
  * Tracks fatigue indicators and recovery status from training data. Easy cardio
- * is left out: it would inflate the workload and dilute the RPE of hard work.
+ * is left out: it would inflate the workload and dilute the RPE of hard work. A
+ * session counts once, however many Segments were logged.
  */
 export class FatigueTracker {
   /** @param results the athlete's full logged history */
@@ -123,7 +125,7 @@ export class FatigueTracker {
     const monthStart = new Date(now);
     monthStart.setDate(monthStart.getDate() - 30);
     const allMonthResults = filterByDateRange(this.results, monthStart.toISOString(), now.toISOString());
-    const monthResults = allMonthResults.filter((r) => !isEasyCardio(r));
+    const monthResults = hardestPerSession(allMonthResults.filter((r) => !isEasyCardio(r)));
 
     // Fetch last 7 days
     const weekStart = new Date(now);
@@ -172,7 +174,7 @@ export class FatigueTracker {
       rpeTrend,
       weeklyRpeAvg,
       monthlyRpeAvg,
-      recentWorkoutCount: allMonthResults.filter(inWeek).length,
+      recentWorkoutCount: countSessions(allMonthResults.filter(inWeek)),
       loadTrend,
     };
   }

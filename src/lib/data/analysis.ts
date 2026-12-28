@@ -3,6 +3,7 @@ import { getPRs, getResults, getWorkoutsForResults } from "./training";
 import { VolumeTracker } from "@/lib/domain/tracking/volume-tracker";
 import { resultVolume } from "@/lib/domain/tracking/movement-results";
 import { BiasDetector } from "@/lib/domain/tracking/bias-detector";
+import { countSessions } from "@/lib/domain/tracking/sessions";
 import { FatigueTracker } from "@/lib/domain/tracking/fatigue-tracker";
 import type { Workout } from "@/lib/domain/models/workout";
 import type { PersonalRecord, WorkoutResult } from "@/lib/domain/models/workout-result";
@@ -63,7 +64,7 @@ export function weeklyVolume(
     buckets.push({
       label: end.toLocaleDateString("en-US", { month: "numeric", day: "numeric" }),
       value: volume,
-      workouts: inWeek.length,
+      workouts: countSessions(inWeek),
     });
   }
 

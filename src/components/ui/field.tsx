@@ -149,7 +149,7 @@ export function Toggle({
     >
       <span
         className={cn(
-          "relative h-5 w-9 rounded-full border transition",
+          "relative h-5 w-9 shrink-0 rounded-full border transition",
           checked ? "border-primary/50 bg-primary/30" : "border-border-hi bg-app"
         )}
       >
@@ -160,7 +160,7 @@ export function Toggle({
           )}
         />
       </span>
-      <span className={hideLabel ? "sr-only" : "text-sm"}>{label}</span>
+      <span className={hideLabel ? "sr-only" : "text-left text-sm"}>{label}</span>
     </button>
   );
 }

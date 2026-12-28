@@ -12,7 +12,7 @@ import {
   reservations,
   users,
 } from "../db/schema";
-import { getAssignedWorkoutForAthlete } from "../data/assigned-workout";
+import { getAssignedWorkoutForAthlete } from "../../../test/first-segment";
 import { getClassSessionsForGym } from "../data/gym-class";
 import { getClassSessionRoster, getClassSessionRosterInSnapshot } from "../data/roster";
 import { Joint } from "../domain/models/body";
@@ -234,12 +234,11 @@ describe("Assigned Workout materialisation", () => {
       programmedByAthleteId: ownerAthleteId,
     });
     await expect(getClassSessionRoster(sessions[0].id, ownerAthleteId)).resolves.toMatchObject({
-      programmedWorkout: { name: workout.name },
+      programmedWorkouts: [{ name: workout.name }],
       athletes: [
         {
           athleteId: memberAthleteId,
-          assignedWorkout: null,
-          diffs: [],
+          segments: [{ assignedWorkout: null, diffs: [] }],
         },
       ],
     });
@@ -276,23 +275,27 @@ describe("Assigned Workout materialisation", () => {
       expect.objectContaining({
         athleteId: memberAthleteId,
         athleteName: "Member",
-        diffs: expect.arrayContaining([
+        segments: [
           expect.objectContaining({
-            programmedMovementId: "back_squat",
-            assignedMovementId: "back_extension",
-          }),
-          expect.objectContaining({
-            programmedMovementId: "bench_press",
-            fields: expect.arrayContaining([
+            diffs: expect.arrayContaining([
               expect.objectContaining({
-                field: "load",
-                programmedValue: 80,
-                assignedValue: 60,
-                provenance: "adjusted",
+                programmedMovementId: "back_squat",
+                assignedMovementId: "back_extension",
+              }),
+              expect.objectContaining({
+                programmedMovementId: "bench_press",
+                fields: expect.arrayContaining([
+                  expect.objectContaining({
+                    field: "load",
+                    programmedValue: 80,
+                    assignedValue: 60,
+                    provenance: "adjusted",
+                  }),
+                ]),
               }),
             ]),
           }),
-        ]),
+        ],
         activeImpediments: expect.arrayContaining([
           expect.objectContaining({
             description: "Knee rehab",
@@ -347,15 +350,19 @@ describe("Assigned Workout materialisation", () => {
     });
     releaseSnapshot?.();
     const coherentOldRoster = await rosterDuringReprogram;
-    expect(coherentOldRoster.programmedWorkout?.name).toBe(workout.name);
-    expect(coherentOldRoster.athletes[0].assignedWorkout?.workout.name).toBe(deferred!.workout.name);
+    expect(coherentOldRoster.programmedWorkouts[0].name).toBe(workout.name);
+    expect(coherentOldRoster.athletes[0].segments[0].assignedWorkout?.workout.name).toBe(deferred!.workout.name);
     await expect(getClassSessionRoster(sessions[1].id, ownerAthleteId)).resolves.toMatchObject({
-      programmedWorkout: { name: reprogrammedWorkout.name },
+      programmedWorkouts: [{ name: reprogrammedWorkout.name }],
       athletes: [
         expect.objectContaining({
-          assignedWorkout: expect.objectContaining({
-            workout: expect.objectContaining({ name: reconciledWorkout.name }),
-          }),
+          segments: [
+            expect.objectContaining({
+              assignedWorkout: expect.objectContaining({
+                workout: expect.objectContaining({ name: reconciledWorkout.name }),
+              }),
+            }),
+          ],
         }),
       ],
     });

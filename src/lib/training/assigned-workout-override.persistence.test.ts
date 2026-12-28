@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool } from "../db";
 import { athletes, gyms, impediments, users, workouts } from "../db/schema";
-import { getAssignedWorkoutForAthlete } from "../data/assigned-workout";
+import { getAssignedWorkoutForAthlete } from "../../../test/first-segment";
 import { getClassSessionsForGym } from "../data/gym-class";
 import { Joint } from "../domain/models/body";
 import { Equipment } from "../domain/models/equipment";
